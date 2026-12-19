@@ -584,8 +584,29 @@
         font-weight: 800;
         word-break: keep-all;
       }
-      .results-sub-actions { display: flex; gap: 9px; }
-      .panel .results-sub-actions .btn { flex: 1 1 0; min-height: 46px; font-size: 14.5px; }
+      .results-actions .results-primary {
+        flex-direction: column;
+        gap: 1px;
+        line-height: 1.16;
+        padding: 7px 18px;
+        min-height: 58px;
+      }
+      .results-primary-sub {
+        max-width: 100%;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        opacity: 0.82;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .unlock-note.final {
+        background: linear-gradient(180deg, #fff8e0, #ffe9a8);
+        border-color: rgba(230, 160, 40, 0.65);
+      }
+      .results-sub-actions { display: flex; gap: 8px; }
+      .panel .results-sub-actions .btn { flex: 1 1 0; min-width: 0; padding: 0 8px; min-height: 46px; font-size: 14.5px; white-space: nowrap; }
 
       /* ---------- 설정 ---------- */
       .settings-panel { width: min(100%, 460px); text-align: left; }
@@ -924,9 +945,13 @@
           <div><dt>놓침</dt><dd id="stat-miss">0개</dd></div>
         </dl>
         <p id="unlock-note" class="unlock-note" hidden>다음 곡이 열렸어요!</p>
-        <div class="btn-row">
-          <button id="again-btn" class="btn btn-primary btn-pulse" type="button"><span id="again-label">한 번 더</span></button>
-          <div class="results-sub-actions">
+        <div class="btn-row results-actions">
+          <button id="primary-btn" class="btn btn-primary btn-pulse results-primary" type="button">
+            <span id="primary-label">한 번 더</span>
+            <span id="primary-sub" class="results-primary-sub" hidden></span>
+          </button>
+          <div class="results-sub-actions" id="results-sub-actions">
+            <button id="retry-btn" class="btn btn-ghost" type="button" hidden>한 번 더</button>
             <button id="select-results-btn" class="btn btn-ghost" type="button">곡 선택</button>
             <button id="home-results-btn" class="btn btn-ghost" type="button">처음으로</button>
           </div>
@@ -977,6 +1002,15 @@
               <li>참 잘함·잘함·아쉬움 3단계 판정, 정확도·콤보·S/A/B/C 랭크, 곡별 별 1~3개와 차례로 열리는 해금을 넣었습니다.</li>
               <li>노트 속도 3단계와 두드려서 하는 판정 보정, 일시정지, 소리 설정, 최고 기록 저장을 지원합니다.</li>
               <li>악기 연주와 반주를 모두 WebAudio로 직접 합성했고, 드래그 없이 터치·키보드(D F J K)로 플레이할 수 있습니다.</li>
+            </ul>
+          </article>
+          <article class="updates-entry">
+            <time datetime="2026-12-19">2026-12-19</time>
+            <h3>결과 화면에 '다음 곡 도전' 버튼 추가</h3>
+            <ul>
+              <li>곡을 마치면 결과 팝업에서 다음 곡이 열려 있을 때 <strong>'다음 곡 도전'</strong> 버튼으로 곡 선택을 거치지 않고 바로 다음 곡에 도전할 수 있습니다. (Enter로도 바로 도전)</li>
+              <li>결과 화면의 기본 버튼은 상황에 따라 '다음 곡 도전' · '다시 도전' · '한 번 더'로 바뀌고, '한 번 더(R)' · '곡 선택(Esc)' · '처음으로' 버튼을 함께 제공합니다.</li>
+              <li>마지막 곡을 클리어하면 5곡 완주 안내가 표시됩니다.</li>
             </ul>
           </article>
         </div>

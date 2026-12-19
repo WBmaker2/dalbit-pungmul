@@ -71,8 +71,10 @@ const ui = {
   statPerfect: $("stat-perfect"),
   statMiss: $("stat-miss"),
   unlockNote: $("unlock-note"),
-  againBtn: $("again-btn"),
-  againLabel: $("again-label"),
+  primaryBtn: $("primary-btn"),
+  primaryLabel: $("primary-label"),
+  primarySub: $("primary-sub"),
+  retryBtn: $("retry-btn"),
   selectResultsBtn: $("select-results-btn"),
   homeResultsBtn: $("home-results-btn"),
   resultsKeyhint: $("results-keyhint"),
@@ -286,6 +288,7 @@ let backdropKey = "";
 let playField = null;
 let attractField = null;
 let hudCache = { score: -1, acc: "", progress: -1 };
+let results = { mode: "replay", nextSong: null }; // 결과 화면 기본 동작: "next" | "retry" | "replay"
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -1536,9 +1539,36 @@ function finishSong() {
     : { ...prev, plays: (prev.plays || 0) + 1 };
   save.songs[song.id] = nextRec;
   saveNow();
-  const nextSong = SONGS[P.idx + 1];
+  const nextSong = SONGS[P.idx + 1] || null;
   const newlyUnlocked = cleared && !wasCleared && !!nextSong;
   engine.endSong();
+
+  // 결과 화면 기본 동작: 다음 곡이 열려 있으면 '다음 곡 도전', 아니면 '다시 도전'/'한 번 더'
+  const nextUnlocked = !!nextSong && isUnlocked(P.idx + 1);
+  const clearedLast = cleared && P.idx === SONGS.length - 1;
+  let mode;
+  let primaryText;
+  let primarySubText = "";
+  if (nextUnlocked) {
+    mode = "next";
+    primaryText = "다음 곡 도전";
+    primarySubText = `「${nextSong.title}」`;
+  } else if (!cleared) {
+    mode = "retry";
+    primaryText = "다시 도전";
+  } else {
+    mode = "replay";
+    primaryText = "한 번 더";
+  }
+  results = { mode, nextSong: mode === "next" ? nextSong : null };
+  ui.primaryLabel.textContent = primaryText;
+  ui.primarySub.hidden = !primarySubText;
+  ui.primarySub.textContent = primarySubText;
+  ui.primaryBtn.setAttribute("aria-label", mode === "next" ? `다음 곡 도전: ${nextSong.title}` : primaryText);
+  ui.primaryBtn.title = mode === "next" ? `곡 선택을 거치지 않고 바로 ${nextSong.title}에 도전합니다` : "";
+  ui.retryBtn.hidden = mode !== "next";
+  ui.retryBtn.textContent = cleared ? "한 번 더" : "다시 도전";
+  ui.retryBtn.setAttribute("aria-label", cleared ? "이 곡을 한 번 더 공연" : "이 곡에 다시 도전");
 
   ui.resultsEyebrow.textContent = cleared ? "공연 완료!" : "조금만 더!";
   ui.resultsTitle.textContent = song.title;
@@ -1554,10 +1584,11 @@ function finishSong() {
   ui.statCombo.textContent = `×${P.maxCombo}`;
   ui.statPerfect.textContent = `${P.counts.perfect}개`;
   ui.statMiss.textContent = `${misses}개`;
-  ui.unlockNote.hidden = !newlyUnlocked;
+  ui.unlockNote.hidden = !(newlyUnlocked || clearedLast);
+  ui.unlockNote.classList.toggle("final", clearedLast);
   if (newlyUnlocked) ui.unlockNote.textContent = `다음 곡 「${nextSong.title}」이 열렸어요!`;
-  ui.againLabel.textContent = cleared ? "한 번 더" : "다시 도전";
-  ui.resultsKeyhint.textContent = cleared ? "Enter로 한 번 더" : "Enter로 다시 도전";
+  else if (clearedLast) ui.unlockNote.textContent = "5곡을 모두 클리어했어요! 달빛 풍물단의 전설이 되었어요!";
+  ui.resultsKeyhint.textContent = mode === "next" ? "Enter 다음 곡 도전 · R 한 번 더" : `Enter로 ${mode === "retry" ? "다시 도전" : "한 번 더"}`;
   ui.resultStars.setAttribute("aria-label", `별 ${stars}개`);
   starEls.forEach((el) => {
     el.classList.remove("filled");
@@ -1574,8 +1605,15 @@ function finishSong() {
   scene = "results";
   resultAt = performance.now();
   syncOverlays();
-  focusLater(ui.againBtn, () => scene === "results" && !modal);
-  ui.live.textContent = `공연 종료. ${song.title}, 정확도 ${formatAccuracy(accuracy)}, 랭크 ${rank}, 점수 ${fmt(score)}점. ${newRecord ? "새 최고 기록입니다. " : ""}${newlyUnlocked ? `다음 곡 ${nextSong.title}이 열렸습니다.` : ""}`;
+  focusLater(ui.primaryBtn, () => scene === "results" && !modal);
+  ui.live.textContent = `공연 종료. ${song.title}, 정확도 ${formatAccuracy(accuracy)}, 랭크 ${rank}, 점수 ${fmt(score)}점. ${newRecord ? "새 최고 기록입니다. " : ""}${newlyUnlocked ? `다음 곡 ${nextSong.title}이 열렸습니다. ` : ""}${mode === "next" ? `다음 곡 도전 버튼으로 ${nextSong.title}에 바로 도전할 수 있습니다.` : ""}`;
+}
+
+/** 결과 화면의 기본 버튼 동작: 다음 곡이 열려 있으면 다음 곡, 아니면 현재 곡 다시 도전 */
+function primaryAction() {
+  if (!play) return;
+  if (results.mode === "next" && results.nextSong) startSong(results.nextSong);
+  else startSong(play.song);
 }
 
 function pauseGame() {
@@ -1888,9 +1926,14 @@ window.addEventListener("keydown", (e) => {
 
   if (scene === "results") {
     if (confirm) {
-      if (isSecondaryFocused(ui.againBtn)) return;
+      if (isSecondaryFocused(ui.primaryBtn)) return;
       e.preventDefault();
-      if (!e.repeat && performance.now() - resultAt > 350 && play) startSong(play.song);
+      if (!e.repeat && performance.now() - resultAt > 350) primaryAction();
+      return;
+    }
+    if (c === "KeyR" && !e.repeat) {
+      e.preventDefault();
+      if (performance.now() - resultAt > 350 && play) startSong(play.song);
       return;
     }
     if (c === "Escape" && !e.repeat) {
@@ -1983,7 +2026,8 @@ ui.selectPauseBtn.addEventListener("click", () => {
   showSelect(idx);
 });
 ui.quitPauseBtn.addEventListener("click", () => goHome());
-ui.againBtn.addEventListener("click", () => {
+ui.primaryBtn.addEventListener("click", () => primaryAction());
+ui.retryBtn.addEventListener("click", () => {
   if (play) startSong(play.song);
 });
 ui.selectResultsBtn.addEventListener("click", () => {
@@ -2025,6 +2069,12 @@ window.__OHMYGAME_PLAYTEST__ = () => {
     speed: save.settings.speed,
     selectIndex,
     selectId: SONGS[selectIndex] ? SONGS[selectIndex].id : null,
+    resultsMode: results.mode,
+    resultsNext: results.nextSong ? results.nextSong.id : null,
+    primaryLabel: ui.primaryLabel.textContent,
+    primarySub: ui.primarySub.hidden ? "" : ui.primarySub.textContent,
+    retryHidden: ui.retryBtn.hidden,
+    retryLabel: ui.retryBtn.textContent,
     stars: totalStars(),
     unlocked: unlockedCount(),
     audio: engine.debugState(),
@@ -2046,6 +2096,29 @@ if (new URLSearchParams(location.search).has("debug")) {
     pause: () => pauseGame(),
     resume: () => resumeGame(),
     finish: () => finishSong(),
+    // 테스트용: 남은 노트를 모두 '참 잘함'으로 처리한 뒤 곡을 끝냅니다.
+    clearNow: () => {
+      if (!play) return;
+      const P = play;
+      let added = 0;
+      for (const n of P.notes) {
+        if (n.state === "done") continue;
+        const units = n.state === "holding" ? 1 : n.type === "hold" ? 2 : 1;
+        if (n.state === "holding") {
+          P.holding.delete(n.id);
+          if (n.source !== undefined) P.holdBySource.delete(n.source);
+        }
+        n.state = "done";
+        P.counts.perfect += units;
+        P.weightSum += units;
+        P.doneUnits += units;
+        P.combo += units;
+        added += units;
+        if (P.combo > P.maxCombo) P.maxCombo = P.combo;
+      }
+      P.score += Math.round(100 * added * 1.25);
+      finishSong();
+    },
     settings: () => openSettings(),
     closeModal: () => closeModal(),
     calibration: () => startCalibration(),
