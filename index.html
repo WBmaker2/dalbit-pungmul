@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#120e2e" />
+    <meta name="description" content="꽹과리·징·장구·북 네 악기로 장단을 두드리는 4레인 국악 리듬 게임, 달빛 풍물단." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171238'/%3E%3Ccircle cx='45' cy='18' r='9' fill='%23ffe08a'/%3E%3Crect x='9' y='26' width='10' height='26' rx='5' fill='%23ffd166'/%3E%3Crect x='21' y='14' width='10' height='38' rx='5' fill='%239bb8ff'/%3E%3Crect x='33' y='30' width='10' height='22' rx='5' fill='%23ff8a7a'/%3E%3Crect x='45' y='22' width='10' height='30' rx='5' fill='%237fe3c0'/%3E%3C/svg%3E" />
+    <title>달빛 풍물단 — Moonlit Pungmul Rhythm</title>
+    <style>
+      :root {
+        --ink: #2c2040;
+        --ink-soft: #655a80;
+        --ink-dim: #9087ab;
+        --paper: #fff8ec;
+        --card: rgba(255, 250, 240, 0.93);
+        --card-border: rgba(44, 32, 64, 0.1);
+        --night: #120e2e;
+        --gold: #ffcf5c;
+        --gold-deep: #b46700;
+        --gold-ink: #472c05;
+        --coral: #ff8a70;
+        --coral-deep: #e2574c;
+        --mint: #62d9b0;
+        --mint-deep: #0d8f74;
+        --sky: #7cc0ff;
+        --lane0: #ffd166;
+        --lane1: #9bb8ff;
+        --lane2: #ff8a7a;
+        --lane3: #7fe3c0;
+        --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--night);
+        color: var(--ink);
+        font-family: var(--font);
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+      }
+
+      #game {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+
+      button { font: inherit; color: inherit; }
+      [hidden] { display: none !important; }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.25s ease, visibility 0.25s;
+      }
+      body[data-scene="playing"] .hud,
+      body[data-scene="paused"] .hud {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      .hud-top {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 12;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: start;
+        gap: 10px;
+        padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+      }
+
+      .hud-card {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: 18px;
+        padding: 8px 15px 9px;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 8px 24px rgba(10, 6, 30, 0.28);
+        color: var(--ink);
+        min-width: 0;
+      }
+      .song-card-hud { justify-self: start; max-width: min(44vw, 280px); }
+      .score-hud { justify-self: center; min-width: 166px; max-width: 240px; width: 34vw; }
+      .score-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+      .combo-pill {
+        background: #ffe3a1;
+        color: #7a4b00;
+        border-radius: 999px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 900;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud-label {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: var(--ink-dim);
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .hud-card strong {
+        font-size: clamp(21px, 3.6vw, 30px);
+        line-height: 1.12;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hud-sub {
+        font-size: 11.5px;
+        color: var(--ink-soft);
+        font-weight: 700;
+        margin-top: 1px;
+        white-space: nowrap;
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .progress-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(44, 32, 64, 0.12);
+        overflow: hidden;
+        margin-top: 5px;
+      }
+      .progress-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #ffd166, #ff8a70);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      .hud-actions { justify-self: end; display: flex; gap: 8px; pointer-events: auto; }
+      .icon-btn {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: 1px solid var(--card-border);
+        background: var(--card);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        pointer-events: auto;
+        box-shadow: 0 8px 24px rgba(10, 6, 30, 0.28);
+        color: var(--ink);
+        transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      }
+      .icon-btn:hover { background: #fffdf9; border-color: rgba(44, 32, 64, 0.2); }
+      .icon-btn:active { transform: scale(0.94); }
+      .icon-btn svg { width: 21px; height: 21px; display: block; }
+      .icon-btn:focus-visible, .btn:focus-visible, .updates-link:focus-visible, .song-card:focus-visible, .seg-btn:focus-visible, .offset-slider:focus-visible {
+        outline: 3px solid var(--sky);
+        outline-offset: 3px;
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay { position: fixed; inset: 0; z-index: 20; display: flex; }
+
+      .title-overlay {
+        align-items: flex-end;
+        justify-content: center;
+        padding: max(14px, env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+        background: linear-gradient(180deg, rgba(15, 11, 42, 0) 0%, rgba(15, 11, 42, 0) 27%, rgba(15, 11, 42, 0.5) 37%, rgba(15, 11, 42, 0.94) 48%, #0f0b2a 100%);
+        overflow-y: auto;
+        color: #fff4e0;
+      }
+      .title-card { width: min(100%, 500px); padding-bottom: 2px; }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 10px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: var(--gold-deep);
+        background: rgba(255, 190, 92, 0.16);
+        border: 1px solid rgba(230, 150, 30, 0.3);
+        padding: 6px 12px;
+        border-radius: 999px;
+      }
+      .eyebrow::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ffb52e;
+        box-shadow: 0 0 8px rgba(255, 181, 46, 0.7);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(42px, 6.8vw, 68px);
+        line-height: 1.05;
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        color: var(--ink);
+        word-break: keep-all;
+      }
+      h1 .accent {
+        display: inline-block;
+        color: var(--gold-deep);
+        transform: rotate(-1.6deg);
+      }
+      .tagline {
+        margin: 9px 0 18px;
+        font-size: clamp(15.5px, 2.1vw, 18.5px);
+        font-weight: 800;
+        color: var(--mint-deep);
+        letter-spacing: -0.01em;
+        word-break: keep-all;
+      }
+
+      .title-overlay .eyebrow {
+        color: #ffd98a;
+        background: rgba(255, 207, 92, 0.12);
+        border-color: rgba(255, 207, 92, 0.32);
+      }
+      .title-overlay .eyebrow::before { background: var(--gold); box-shadow: 0 0 8px rgba(255, 207, 92, 0.7); }
+      .title-overlay h1 { color: #fff6e6; text-shadow: 0 3px 0 rgba(8, 5, 22, 0.55); }
+      .title-overlay h1 .accent { color: #ffd166; text-shadow: 0 3px 0 rgba(8, 5, 22, 0.55); }
+      .title-overlay .tagline { color: #8fe3c4; }
+
+      .howto { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 9px; }
+      .howto li { display: flex; align-items: center; gap: 12px; }
+      .howto-icon {
+        flex: none;
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: #fffaf0;
+        border: 1px solid rgba(44, 32, 64, 0.1);
+        box-shadow: 0 2px 6px rgba(40, 24, 10, 0.1);
+        display: grid;
+        place-items: center;
+        color: var(--coral-deep);
+      }
+      .howto-icon svg { width: 19px; height: 19px; display: block; }
+      .howto li:nth-child(2) .howto-icon { color: #c9820a; }
+      .howto li:nth-child(3) .howto-icon { color: var(--mint-deep); }
+      .howto strong { display: block; font-size: 14.5px; font-weight: 800; color: var(--ink); line-height: 1.35; word-break: keep-all; }
+      .howto .howto-sub { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; margin-top: 1px; word-break: keep-all; }
+
+      .title-overlay .howto-icon {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.15);
+        box-shadow: none;
+        color: #ffd166;
+      }
+      .title-overlay .howto li:nth-child(2) .howto-icon { color: #9bb8ff; }
+      .title-overlay .howto li:nth-child(3) .howto-icon { color: #8fe3c4; }
+      .title-overlay .howto strong { color: #fff4e0; }
+      .title-overlay .howto .howto-sub { color: #c9bce6; }
+
+      .progress-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; font-size: 13px; }
+      .progress-label { color: var(--ink-dim); font-weight: 800; letter-spacing: 0.03em; }
+      #title-best { color: var(--gold-deep); font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
+      .progress-sub { color: var(--ink-soft); font-weight: 600; font-size: 12.5px; }
+      .title-overlay .progress-label { color: #b7a8d9; }
+      .title-overlay #title-best { color: #ffd166; }
+      .title-overlay .progress-sub { color: #c9bce6; }
+
+      .title-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .title-actions .btn-primary { flex: 1 1 200px; max-width: none; }
+      .title-actions .btn-ghost { flex: 0 0 auto; padding: 0 22px; min-height: 56px; }
+
+      .btn {
+        position: relative;
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 54px;
+        padding: 0 24px;
+        border-radius: 18px;
+        font-size: 16.5px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        transition: transform 0.12s ease, filter 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .btn:active { transform: scale(0.975); }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      .btn-primary {
+        background: linear-gradient(180deg, #ffe08a 0%, #ffb347 100%);
+        color: var(--gold-ink);
+        box-shadow: 0 12px 26px rgba(255, 170, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+        width: 100%;
+        max-width: 320px;
+      }
+      .btn-primary:hover { filter: brightness(1.04); }
+      .btn-primary svg { width: 20px; height: 20px; }
+      .btn-ghost {
+        background: rgba(44, 32, 64, 0.05);
+        border: 1.5px solid rgba(44, 32, 64, 0.14);
+        color: var(--ink);
+      }
+      .btn-ghost:hover { background: rgba(44, 32, 64, 0.08); border-color: rgba(44, 32, 64, 0.26); }
+      .title-overlay .btn-ghost {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.24);
+        color: #fff4e0;
+      }
+      .title-overlay .btn-ghost:hover { background: rgba(255, 255, 255, 0.17); }
+      .btn-text { background: transparent; color: var(--ink-soft); min-height: 44px; padding: 0 14px; font-size: 14.5px; font-weight: 700; }
+      .btn-text:hover { color: var(--ink); }
+
+      .btn-pulse::after {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: 21px;
+        border: 2.5px solid rgba(255, 190, 60, 0.92);
+        pointer-events: none;
+        animation: btn-pulse 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+      }
+      @keyframes btn-pulse {
+        0% { transform: scale(1); opacity: 0.9; }
+        65% { transform: scale(1.08, 1.16); opacity: 0; }
+        100% { transform: scale(1.08, 1.16); opacity: 0; }
+      }
+
+      .key-hint { margin: 9px 0 0; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
+      .title-overlay .key-hint { color: #b7a8d9; }
+
+      .updates-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 6px 0 0 2px;
+        padding: 6px 10px;
+        min-height: 36px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--ink-soft);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-color: rgba(101, 90, 128, 0.45);
+        text-underline-offset: 4px;
+        transition: color 0.15s ease, background 0.15s ease;
+      }
+      .updates-link:hover { color: var(--ink); background: rgba(44, 32, 64, 0.06); }
+      .title-overlay .updates-link { color: #c9bce6; text-decoration-color: rgba(201, 188, 230, 0.45); }
+      .title-overlay .updates-link:hover { color: #fff4e0; background: rgba(255, 255, 255, 0.08); }
+
+      /* center overlays */
+      .center-overlay {
+        z-index: 30;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(12, 8, 34, 0.6);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        overflow-y: auto;
+      }
+      .panel {
+        width: min(100%, 440px);
+        background: linear-gradient(180deg, #fffbf2 0%, #f9efdd 100%);
+        border: 1px solid rgba(44, 32, 64, 0.12);
+        border-radius: 28px;
+        padding: 24px 22px 20px;
+        text-align: center;
+        box-shadow: 0 26px 70px rgba(8, 5, 25, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        color: var(--ink);
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        margin: auto;
+      }
+      .panel .eyebrow { margin-bottom: 8px; }
+      .panel h2 { margin: 4px 0 6px; font-size: clamp(26px, 6vw, 34px); font-weight: 900; letter-spacing: -0.03em; color: var(--ink); word-break: keep-all; }
+      .panel-desc { margin: 0 0 14px; color: var(--ink-soft); font-size: 14px; font-weight: 600; word-break: keep-all; }
+
+      .panel .btn-row { display: grid; gap: 9px; }
+      .panel .btn { width: 100%; max-width: none; }
+      .panel .btn-ghost, .panel .btn-text { min-height: 48px; font-size: 15px; }
+
+      /* ---------- 곡 선택 ---------- */
+      .select-panel { width: min(100%, 520px); text-align: left; }
+      .select-panel .panel-desc { margin-bottom: 12px; }
+      .select-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 14px; }
+      .song-card {
+        appearance: none;
+        width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        text-align: left;
+        background: #fffdf8;
+        border: 1.5px solid rgba(44, 32, 64, 0.1);
+        border-radius: 17px;
+        padding: 9px 12px 9px 10px;
+        cursor: pointer;
+        transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+        min-height: 66px;
+      }
+      .song-card:hover:not(:disabled) { border-color: rgba(201, 130, 10, 0.5); background: #fffaf0; }
+      .song-card:active:not(:disabled) { transform: scale(0.99); }
+      .song-card.selected {
+        border-color: #f0a52c;
+        background: linear-gradient(180deg, #fffaf0, #fff2d6);
+        box-shadow: 0 8px 20px rgba(240, 165, 44, 0.18), inset 0 0 0 1px rgba(255, 207, 92, 0.5);
+      }
+      .song-card.locked, .song-card:disabled { opacity: 0.62; cursor: default; background: rgba(44, 32, 64, 0.035); }
+      .song-rank {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        background: rgba(44, 32, 64, 0.07);
+        color: var(--ink-dim);
+        letter-spacing: -0.02em;
+      }
+      .song-rank.rank-S { background: linear-gradient(180deg, #ffe58f, #ffb347); color: #5a3500; box-shadow: 0 5px 12px rgba(255, 170, 40, 0.35); }
+      .song-rank.rank-A { background: linear-gradient(180deg, #a8f0d8, #4ccaa6); color: #0b5543; }
+      .song-rank.rank-B { background: linear-gradient(180deg, #c7dbff, #86b0ff); color: #1d3a75; }
+      .song-rank.rank-C { background: linear-gradient(180deg, #e3d8f5, #c2b0e6); color: #46366b; }
+      .song-rank.rank-lock { background: rgba(44, 32, 64, 0.06); color: rgba(44, 32, 64, 0.38); }
+      .song-rank.rank-lock svg { width: 20px; height: 20px; display: block; }
+      .song-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .song-title { font-size: 16px; font-weight: 900; color: var(--ink); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .song-meta { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .song-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+      .song-stars { font-size: 12.5px; letter-spacing: 0.04em; color: rgba(44, 32, 64, 0.18); line-height: 1.1; }
+      .song-stars .on { color: #ffb020; }
+      .song-best { font-size: 11px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .song-best.gold { color: #9a5600; }
+      .select-actions .btn-primary { min-height: 54px; font-size: 16.5px; }
+      .select-sub-actions { display: flex; gap: 9px; }
+      .panel .select-sub-actions .btn { flex: 1 1 0; min-height: 46px; font-size: 14.5px; }
+
+      /* ---------- 결과 ---------- */
+      .rank-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 2px 0 4px; }
+      .rank-badge {
+        width: 64px;
+        height: 64px;
+        border-radius: 20px;
+        display: grid;
+        place-items: center;
+        font-size: 38px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        background: linear-gradient(180deg, #ffe58f, #ffb347);
+        color: #5a3500;
+        box-shadow: 0 10px 22px rgba(255, 170, 40, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+        transform: rotate(-3deg);
+      }
+      .rank-badge[data-rank="A"] { background: linear-gradient(180deg, #a8f0d8, #4ccaa6); color: #0b5543; box-shadow: 0 10px 22px rgba(76, 202, 166, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+      .rank-badge[data-rank="B"] { background: linear-gradient(180deg, #c7dbff, #86b0ff); color: #1d3a75; box-shadow: 0 10px 22px rgba(134, 176, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+      .rank-badge[data-rank="C"] { background: linear-gradient(180deg, #e3d8f5, #c2b0e6); color: #46366b; box-shadow: 0 10px 22px rgba(160, 140, 200, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+      .rank-badge[data-rank="D"] { background: linear-gradient(180deg, #e9e3ee, #cfc5da); color: #665a78; box-shadow: 0 10px 22px rgba(120, 110, 140, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+      .rank-info { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+      .rank-info strong { font-size: 17px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+      .rank-info span { font-size: 12px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+      .stars { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 2px 0 4px; min-height: 40px; }
+      .star-icon { width: 30px; height: 30px; fill: rgba(44, 32, 64, 0.14); }
+      .star-icon:nth-child(2) { width: 38px; height: 38px; }
+      .star-icon.filled { fill: #ffb52e; filter: drop-shadow(0 3px 6px rgba(255, 170, 40, 0.35)); animation: star-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+      @keyframes star-pop {
+        0% { transform: scale(0.3) rotate(-20deg); opacity: 0; }
+        100% { transform: scale(1) rotate(0); opacity: 1; }
+      }
+
+      .result-score { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 0 10px; }
+      .result-score strong {
+        font-size: clamp(38px, 10vw, 52px);
+        line-height: 1.02;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: var(--coral-deep);
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ffe3a1, #ffc95c);
+        color: #5a3500;
+        font-size: 12.5px;
+        font-weight: 900;
+        box-shadow: 0 6px 16px rgba(255, 170, 40, 0.3);
+      }
+
+      .stats-grid { display: grid; gap: 8px; margin: 0 7px 10px; }
+      .stats-3 { grid-template-columns: repeat(3, 1fr); }
+      .stats-grid > div {
+        background: rgba(44, 32, 64, 0.045);
+        border: 1px solid rgba(44, 32, 64, 0.08);
+        border-radius: 15px;
+        padding: 7px 5px 8px;
+        min-width: 0;
+      }
+      .stats-grid dt { font-size: 11px; font-weight: 800; color: var(--ink-dim); margin-bottom: 2px; white-space: nowrap; }
+      .stats-grid dd {
+        margin: 0;
+        font-size: clamp(13px, 3.6vw, 15.5px);
+        font-weight: 900;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .unlock-note {
+        margin: 0 0 10px;
+        padding: 8px 12px;
+        border-radius: 13px;
+        background: #fff4d4;
+        border: 1px solid rgba(230, 160, 40, 0.45);
+        color: #7a4b00;
+        font-size: 13px;
+        font-weight: 800;
+        word-break: keep-all;
+      }
+      .results-sub-actions { display: flex; gap: 9px; }
+      .panel .results-sub-actions .btn { flex: 1 1 0; min-height: 46px; font-size: 14.5px; }
+
+      /* ---------- 설정 ---------- */
+      .settings-panel { width: min(100%, 460px); text-align: left; }
+      .settings-panel h2 { text-align: left; }
+      .setting-block {
+        background: rgba(44, 32, 64, 0.04);
+        border: 1px solid rgba(44, 32, 64, 0.08);
+        border-radius: 18px;
+        padding: 12px 13px 12px;
+        margin-bottom: 11px;
+      }
+      .setting-block h3 { margin: 0 0 4px; font-size: 15px; font-weight: 900; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .setting-desc { margin: 0 0 9px; font-size: 12.5px; color: var(--ink-soft); font-weight: 600; line-height: 1.45; word-break: keep-all; }
+      .offset-chip {
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #7a4b00;
+        background: #ffe3a1;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .seg-btn {
+        appearance: none;
+        min-height: 44px;
+        border-radius: 13px;
+        border: 1.5px solid rgba(44, 32, 64, 0.12);
+        background: #fffdf8;
+        color: var(--ink-soft);
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+      }
+      .seg-btn:hover { border-color: rgba(201, 130, 10, 0.45); }
+      .seg-btn:active { transform: scale(0.97); }
+      .seg-btn[aria-pressed="true"] {
+        background: linear-gradient(180deg, #ffe08a, #ffc35c);
+        border-color: #f0a52c;
+        color: #4a2f05;
+        box-shadow: 0 5px 12px rgba(255, 170, 40, 0.25);
+      }
+      .offset-slider { width: 100%; height: 28px; accent-color: #ff9a3d; margin: 0 0 6px; display: block; cursor: pointer; }
+      .cal-box {
+        background: rgba(255, 253, 248, 0.8);
+        border: 1px dashed rgba(44, 32, 64, 0.18);
+        border-radius: 14px;
+        padding: 10px 10px;
+        display: grid;
+        gap: 8px;
+        justify-items: stretch;
+        margin-bottom: 4px;
+      }
+      .panel .cal-box .btn { min-height: 44px; font-size: 14.5px; }
+      .cal-status { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); line-height: 1.45; text-align: center; word-break: keep-all; }
+      .cal-status.ok { color: #0d7a63; font-weight: 800; }
+      .cal-tap-btn { font-size: 17px !important; min-height: 64px !important; }
+      .settings-panel > .btn-primary { min-height: 50px; }
+
+      /* update history modal */
+      .updates-panel { text-align: left; }
+      .updates-panel h2 { margin-top: 2px; }
+      .updates-scroll { overflow-y: auto; min-height: 0; margin: 12px 0 16px; padding-right: 4px; overscroll-behavior: contain; }
+      .updates-scroll:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; border-radius: 10px; }
+      .updates-entry { padding: 12px 14px; border-radius: 16px; background: rgba(44, 32, 64, 0.04); border: 1px solid rgba(44, 32, 64, 0.08); }
+      .updates-entry + .updates-entry { margin-top: 10px; }
+      .updates-entry time { display: block; font-size: 12px; font-weight: 900; letter-spacing: 0.05em; color: #b46700; margin-bottom: 6px; }
+      .updates-entry h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; color: var(--ink); }
+      .updates-entry ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; font-weight: 600; }
+      .updates-entry li::marker { color: #e6a030; }
+
+      /* ---------- Title: wide (landscape) layouts ---------- */
+      @media (min-width: 700px) and (orientation: landscape) {
+        .title-overlay {
+          align-items: center;
+          justify-content: flex-start;
+          padding-left: clamp(36px, 6vw, 96px);
+          padding-right: 24px;
+          background: linear-gradient(90deg, rgba(15, 11, 42, 0.97) 0%, rgba(15, 11, 42, 0.94) 34%, rgba(15, 11, 42, 0.3) 53%, rgba(15, 11, 42, 0) 67%);
+        }
+        .title-card { width: min(45vw, 500px); }
+      }
+
+      @media (min-width: 700px) and (max-height: 600px) and (orientation: landscape) {
+        .title-overlay { padding-left: clamp(26px, 4.4vw, 56px); padding-right: 16px; }
+        .title-card { width: min(46vw, 440px); }
+        .title-card .eyebrow { margin-bottom: 5px; padding: 4px 10px; font-size: 11px; }
+        .title-card h1 { font-size: clamp(32px, 8.4vh, 46px); }
+        .title-card .tagline { margin: 4px 0 9px; font-size: 14px; }
+        .title-card .howto { gap: 6px; margin-bottom: 10px; }
+        .title-card .howto-icon { width: 32px; height: 32px; border-radius: 10px; }
+        .title-card .howto .howto-sub { display: none; }
+        .title-card .howto strong { font-size: 13px; }
+        .title-card .progress-line { margin-bottom: 10px; font-size: 12.5px; }
+        .title-card .key-hint { display: none; }
+        .title-card .title-actions .btn { min-height: 44px; font-size: 15px; border-radius: 14px; }
+        .title-card .updates-link { min-height: 30px; padding: 4px 8px; font-size: 12px; margin-top: 2px; }
+      }
+
+      /* ---------- Short landscape gameplay ---------- */
+      @media (max-height: 580px) and (orientation: landscape) and (min-width: 640px) {
+        .hud-top { gap: 6px; padding-top: calc(6px + env(safe-area-inset-top)); }
+        .hud-card { padding: 5px 11px 6px; border-radius: 14px; }
+        .hud-card strong { font-size: 20px; }
+        .hud-sub { font-size: 10px; max-width: 150px; }
+        .song-card-hud { max-width: 34vw; }
+        .score-hud { min-width: 138px; width: 26vw; }
+        .combo-pill { font-size: 10px; padding: 1px 6px; }
+        .progress-track { height: 5px; margin-top: 3px; }
+        .icon-btn { width: 38px; height: 38px; }
+        .icon-btn svg { width: 18px; height: 18px; }
+      }
+
+      /* ---------- Responsive & motion ---------- */
+      @media (max-width: 520px) {
+        .hud-top {
+          grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 0.8fr);
+          gap: 5px;
+          padding-left: calc(10px + env(safe-area-inset-left));
+          padding-right: calc(10px + env(safe-area-inset-right));
+        }
+        .hud-card { padding: 7px 11px 8px; border-radius: 15px; }
+        .song-card-hud { max-width: none; padding: 7px 9px 8px; }
+        .song-card-hud strong { font-size: clamp(15px, 4.2vw, 19px); }
+        .score-hud { min-width: 118px; width: auto; padding: 7px 10px 8px; }
+        .hud-sub { font-size: 10.5px; max-width: 100%; }
+        .icon-btn { width: 42px; height: 42px; }
+        .hud-actions { gap: 5px; }
+        .title-card .howto { gap: 8px; margin-bottom: 13px; }
+        .howto strong { font-size: 13.5px; }
+        .howto .howto-sub { font-size: 12px; }
+        .tagline { margin-bottom: 13px; }
+        .song-card { gap: 9px; padding: 8px 10px 8px 8px; min-height: 62px; }
+        .song-rank { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; }
+        .song-title { font-size: 15px; }
+        .song-meta { font-size: 10.5px; }
+        .song-stars { font-size: 11.5px; }
+        .song-best { font-size: 10px; }
+        .select-panel { padding: 18px 14px 14px; }
+      }
+
+      @media (max-width: 899px) and (max-height: 760px) and (orientation: portrait) {
+        .title-overlay { padding-top: 8px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+        .title-card h1 { font-size: clamp(38px, 10.5vw, 54px); }
+        .tagline { margin: 5px 0 10px; font-size: 14.5px; }
+        .howto { gap: 6px; margin-bottom: 10px; }
+        .howto-icon { width: 32px; height: 32px; border-radius: 10px; }
+        .howto .howto-sub { display: none; }
+        .progress-line { margin-bottom: 10px; }
+        .title-overlay .key-hint { display: none; }
+        .title-actions .btn { min-height: 48px; font-size: 15.5px; border-radius: 15px; }
+        .panel { padding: 18px 16px 16px; }
+      }
+
+      @media (max-height: 640px) {
+        .title-overlay { padding-top: 6px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+        .title-card .eyebrow { margin-bottom: 5px; padding: 4px 10px; font-size: 11px; }
+        .title-card h1 { font-size: clamp(32px, 9.2vh, 46px); }
+        .title-card .tagline { margin: 4px 0 8px; font-size: 13.5px; }
+        .title-card .howto { gap: 5px; margin-bottom: 8px; }
+        .title-card .howto-icon { width: 28px; height: 28px; border-radius: 9px; }
+        .title-card .howto-icon svg { width: 16px; height: 16px; }
+        .title-card .howto strong { font-size: 12.5px; }
+        .title-card .howto .howto-sub { display: none; }
+        .title-card .progress-line { margin-bottom: 8px; font-size: 12.5px; }
+        .title-card .key-hint { display: none; }
+        .updates-link { min-height: 30px; padding: 4px 8px; font-size: 12px; margin-top: 2px; }
+        .title-actions .btn { min-height: 44px; font-size: 15px; border-radius: 14px; }
+        .panel { padding: 16px 14px 14px; }
+        .panel h2 { font-size: 25px; }
+        .panel-desc { margin-bottom: 9px; font-size: 13px; }
+        .result-score { margin-bottom: 8px; }
+        .stats-grid { margin-bottom: 8px; }
+        .stats-grid > div { padding: 6px 4px 7px; }
+        .stats-grid dd { font-size: 13px; }
+        .btn { min-height: 46px; }
+        .panel .btn-ghost, .panel .btn-text { min-height: 42px; font-size: 14px; }
+        .song-card { min-height: 56px; padding: 6px 10px 6px 8px; }
+        .song-rank { width: 38px; height: 38px; }
+        .select-list { gap: 6px; margin-bottom: 9px; }
+        .select-panel .panel-desc { margin-bottom: 8px; }
+        .setting-block { padding: 10px 11px; margin-bottom: 8px; }
+        .cal-box { padding: 8px; }
+      }
+
+      @media (hover: none) and (pointer: coarse) {
+        .key-hint { display: none; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .btn-pulse::after { animation: none; opacity: 0.55; transform: scale(1.035); }
+        .star-icon.filled { animation: none; }
+        .hud, .btn, .icon-btn, .song-card, .seg-btn { transition-duration: 0.01ms; }
+      }
+    </style>
+  </head>
+  <body data-scene="title">
+    <canvas id="game" aria-label="달빛 풍물단 리듬 게임 화면"></canvas>
+
+    <div id="hud" class="hud" aria-hidden="true">
+      <div class="hud-top">
+        <div class="hud-card song-card-hud">
+          <span class="hud-label">공연 중</span>
+          <strong id="hud-song">달 뜨는 마당</strong>
+          <span class="hud-sub" id="hud-jangdan">세마치에서 영감 · 88 BPM</span>
+        </div>
+        <div class="hud-card score-hud">
+          <div class="score-head">
+            <span class="hud-label">점수</span>
+            <span class="combo-pill" id="hud-accuracy">정확도 100.0%</span>
+          </div>
+          <strong id="hud-score">0</strong>
+          <div class="progress-track" aria-hidden="true"><div id="hud-progress" class="progress-fill"></div></div>
+        </div>
+        <div class="hud-actions">
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="소리 끄기" aria-pressed="false">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none" />
+              <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M19 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+            <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none" />
+              <path d="M16.5 9.5l5 5" />
+              <path d="M21.5 9.5l-5 5" />
+            </svg>
+          </button>
+          <button id="pause-btn" class="icon-btn" type="button" aria-label="일시정지">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="5" width="4.5" height="14" rx="1.6" />
+              <rect x="13.5" y="5" width="4.5" height="14" rx="1.6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section id="title-screen" class="overlay title-overlay" aria-labelledby="game-title">
+      <div class="title-card">
+        <p class="eyebrow">국악 장단 리듬 게임</p>
+        <h1 id="game-title">달빛 <span class="accent">풍물단</span></h1>
+        <p class="tagline">달 아래 마당에서, 네 악기로 장단을 울려라!</p>
+        <ul class="howto">
+          <li>
+            <span class="howto-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16" /><path d="M6 5l10-2v11" /><circle cx="4" cy="19" r="2.6" fill="currentColor" stroke="none" /><circle cx="14" cy="14" r="2.6" fill="currentColor" stroke="none" /></svg>
+            </span>
+            <div><strong>떨어지는 노트가 판정선에 닿을 때 레인을 눌러요</strong><span class="howto-sub">레인 터치·클릭 또는 키보드 D F J K</span></div>
+          </li>
+          <li>
+            <span class="howto-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="6.5" ry="2.6" /><path d="M5.5 8v8c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6V8" /><path d="M5.5 12c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6" /></svg>
+            </span>
+            <div><strong>꽹과리·징·장구·북, 네 악기 소리를 맞춰요</strong><span class="howto-sub">콤보가 오르면 상모가 힘차게 돌아요</span></div>
+          </li>
+          <li>
+            <span class="howto-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.2 6.1 6.3 2.2-6.3 2.2L12 19.1l-2.2-6.1-6.3-2.2 6.3-2.2L12 2.5Z" /><circle cx="19" cy="18.5" r="1.6" /></svg>
+            </span>
+            <div><strong>정확하게 칠수록 정확도와 랭크가 올라요</strong><span class="howto-sub">5곡을 차례로 열고 별 1~3개에 도전!</span></div>
+          </li>
+        </ul>
+        <p class="progress-line">
+          <span class="progress-label">최고 기록</span>
+          <strong id="title-best">아직 기록이 없어요</strong>
+          <span class="progress-sub" id="title-collected">해금한 곡 1/5</span>
+        </p>
+        <div class="title-actions">
+          <button id="start-btn" class="btn btn-primary btn-pulse" type="button">
+            <span id="start-label">공연 시작</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+          <button id="settings-btn" class="btn btn-ghost" type="button">설정</button>
+        </div>
+        <p class="key-hint">Enter · Space로 시작할 수 있어요</p>
+        <div><button id="updates-btn" class="updates-link" type="button">업데이트 내역</button></div>
+      </div>
+    </section>
+
+    <section id="select-screen" class="overlay center-overlay" aria-labelledby="select-title" hidden>
+      <div class="panel select-panel" role="dialog" aria-modal="true">
+        <p class="eyebrow">오늘의 공연</p>
+        <h2 id="select-title">장단을 골라 주세요</h2>
+        <p class="panel-desc">이전 곡을 클리어하면 다음 곡이 열려요. ↑ ↓ 로 고르고 Enter로 시작!</p>
+        <div id="select-list" class="select-list" role="group" aria-label="수록곡 목록"></div>
+        <div class="btn-row select-actions">
+          <button id="select-start-btn" class="btn btn-primary btn-pulse" type="button"><span id="select-start-label">공연 시작</span></button>
+          <div class="select-sub-actions">
+            <button id="select-settings-btn" class="btn btn-ghost" type="button">설정</button>
+            <button id="select-home-btn" class="btn btn-ghost" type="button">처음으로</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay center-overlay" aria-labelledby="pause-title" hidden>
+      <div class="panel" role="dialog" aria-modal="true">
+        <p class="eyebrow">잠시 멈춤</p>
+        <h2 id="pause-title">일시정지</h2>
+        <p class="panel-desc" id="pause-desc">달빛 풍물단이 숨을 고르는 중…</p>
+        <div class="btn-row">
+          <button id="resume-btn" class="btn btn-primary btn-pulse" type="button">계속하기</button>
+          <button id="restart-pause-btn" class="btn btn-ghost" type="button">처음부터 다시</button>
+          <button id="select-pause-btn" class="btn btn-ghost" type="button">곡 선택으로</button>
+          <button id="quit-pause-btn" class="btn btn-text" type="button">처음으로</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="results-screen" class="overlay center-overlay" aria-labelledby="results-title" hidden>
+      <div class="panel results-panel" role="dialog" aria-modal="true">
+        <p class="eyebrow" id="results-eyebrow">공연 완료!</p>
+        <h2 id="results-title">달 뜨는 마당</h2>
+        <div class="rank-row">
+          <div class="rank-badge" id="rank-badge" data-rank="S" aria-label="랭크">S</div>
+          <div class="rank-info">
+            <strong id="final-accuracy">정확도 100.0%</strong>
+            <span id="final-best">최고 기록 0점 · 0.0%</span>
+          </div>
+        </div>
+        <div class="stars" id="result-stars" role="img" aria-label="별 0개">
+          <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9 2.9-6Z" /></svg>
+          <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9 2.9-6Z" /></svg>
+          <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9 2.9-6Z" /></svg>
+        </div>
+        <div class="result-score">
+          <span class="hud-label">이번 판 점수</span>
+          <strong id="final-score">0</strong>
+          <span id="record-badge" class="badge" hidden>새 최고 기록!</span>
+        </div>
+        <dl class="stats-grid stats-3">
+          <div><dt>최대 콤보</dt><dd id="stat-combo">×0</dd></div>
+          <div><dt>참 잘함</dt><dd id="stat-perfect">0개</dd></div>
+          <div><dt>놓침</dt><dd id="stat-miss">0개</dd></div>
+        </dl>
+        <p id="unlock-note" class="unlock-note" hidden>다음 곡이 열렸어요!</p>
+        <div class="btn-row">
+          <button id="again-btn" class="btn btn-primary btn-pulse" type="button"><span id="again-label">한 번 더</span></button>
+          <div class="results-sub-actions">
+            <button id="select-results-btn" class="btn btn-ghost" type="button">곡 선택</button>
+            <button id="home-results-btn" class="btn btn-ghost" type="button">처음으로</button>
+          </div>
+        </div>
+        <p class="key-hint" id="results-keyhint">Enter로 한 번 더</p>
+      </div>
+    </section>
+
+    <section id="settings-screen" class="overlay center-overlay" aria-labelledby="settings-title" hidden>
+      <div class="panel settings-panel" role="dialog" aria-modal="true">
+        <p class="eyebrow">내 기기에 맞추기</p>
+        <h2 id="settings-title">설정</h2>
+        <div class="setting-block">
+          <h3>노트 속도</h3>
+          <p class="setting-desc">노트가 떨어지는 속도를 골라요. 느릴수록 여유 있게 볼 수 있어요.</p>
+          <div class="seg" id="speed-btns" role="group" aria-label="노트 속도">
+            <button class="seg-btn" type="button" data-speed="slow" aria-pressed="false">느리게</button>
+            <button class="seg-btn" type="button" data-speed="normal" aria-pressed="true">보통</button>
+            <button class="seg-btn" type="button" data-speed="fast" aria-pressed="false">빠르게</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <h3>판정 보정 <span id="offset-value" class="offset-chip">0ms</span></h3>
+          <p class="setting-desc">소리와 터치가 어긋난다고 느껴지면 자동 보정을 하거나 직접 조절해 보세요.</p>
+          <input id="offset-slider" class="offset-slider" type="range" min="-250" max="250" step="5" value="0" aria-label="판정 보정 (밀리초)" />
+          <div class="cal-box">
+            <button id="cal-start" class="btn btn-ghost" type="button">두드려서 자동 보정</button>
+            <p id="cal-status" class="cal-status">버튼을 누르면 박자가 8번 울려요. 박자에 맞춰 화면이나 Space를 두드려 주세요.</p>
+            <button id="cal-tap" class="btn btn-primary btn-pulse" type="button" hidden>여기를 두드려요 (0/8)</button>
+          </div>
+          <button id="offset-reset" class="btn btn-text" type="button">보정 0ms로 되돌리기</button>
+        </div>
+        <button id="settings-close-btn" class="btn btn-primary" type="button">닫기</button>
+      </div>
+    </section>
+
+    <section id="updates-screen" class="overlay center-overlay" aria-labelledby="updates-title" hidden>
+      <div class="panel updates-panel" role="dialog" aria-modal="true">
+        <p class="eyebrow">기록</p>
+        <h2 id="updates-title">업데이트 내역</h2>
+        <div class="updates-scroll" tabindex="0">
+          <article class="updates-entry">
+            <time datetime="2026-12-19">2026-12-19</time>
+            <h3>달빛 풍물단 첫 제작</h3>
+            <ul>
+              <li>꽹과리·징·장구·북 네 악기로 장단을 두드리는 4레인 국악 리듬 게임을 만들었습니다.</li>
+              <li>세마치·굿거리·자진모리·휘모리에서 영감을 받은 오리지널 5곡과 손으로 채보한 노트(동시 타·홀드 노트 포함)를 넣었습니다.</li>
+              <li>참 잘함·잘함·아쉬움 3단계 판정, 정확도·콤보·S/A/B/C 랭크, 곡별 별 1~3개와 차례로 열리는 해금을 넣었습니다.</li>
+              <li>노트 속도 3단계와 두드려서 하는 판정 보정, 일시정지, 소리 설정, 최고 기록 저장을 지원합니다.</li>
+              <li>악기 연주와 반주를 모두 WebAudio로 직접 합성했고, 드래그 없이 터치·키보드(D F J K)로 플레이할 수 있습니다.</li>
+            </ul>
+          </article>
+        </div>
+        <button id="updates-close-btn" class="btn btn-primary" type="button">닫기</button>
+      </div>
+    </section>
+
+    <div id="live-region" class="sr-only" aria-live="polite"></div>
+
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
