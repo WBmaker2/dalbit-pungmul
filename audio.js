@@ -170,9 +170,9 @@ export function clickTick(ctx, out, when, accent = false, gain = 0.08) {
 // ---------------------------------------------------------------------------
 // 곡 반주: 한 마디(4박)를 when 시각부터 예약
 // ---------------------------------------------------------------------------
-export function scheduleSongBar(ctx, out, song, barIndex, when) {
+export function scheduleSongBar(ctx, out, song, barIndex, when, rate = 1) {
   if (barIndex < 0 || barIndex >= song.bars) return;
-  const beat = 60 / song.bpm;
+  const beat = 60 / (song.bpm * (rate || 1));
   const step = beat / 4; // 16분음표 간격
   const t0 = Math.max(when, 0);
   const chord = CHORDS[song.chords[barIndex]] || CHORDS.G;
@@ -276,17 +276,28 @@ export function scheduleMenuBar(ctx, out, barIndex, when) {
 export function createAudioEngine() {
   let ac = null;
   let master = null;
+  let musicBus = null;
+  let sfxBus = null;
   let songBus = null;
   let menuBus = null;
+  let previewBus = null;
+  let previewTimer = null;
+  let previewOn = false;
+  let previewSongId = null;
   let pumpTimer = null;
   let muted = false;
+  // 볼륨(0~1): master=전체, music=반주·메뉴·미리듣기, sfx=타격음·클릭
+  const vols = { master: 0.9, music: 0.9, sfx: 1.0 };
 
   // 곡 상태
-  let active = null; // { song, t0, countStart, beat, barLen, nextBar, nextTime, totalBars }
+  let active = null; // { song, t0, countStart, beat, barLen, nextBar, endBar, nextTime, rate, metronomeOnly }
   // 메뉴 음악 상태
   let menuOn = false;
   let menuBar = 0;
   let menuNext = 0;
+
+  const ci = (v, lo, hi) => Math.max(lo, Math.min(hi, v | 0));
+  const cv = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(v)) ? Number(v) : lo));
 
   function latency() {
     if (!ac) return 0;
@@ -309,8 +320,14 @@ export function createAudioEngine() {
       return null;
     }
     master = ac.createGain();
-    master.gain.value = muted ? 0 : VOLUME;
+    master.gain.value = muted ? 0 : vols.master;
     master.connect(ac.destination);
+    musicBus = ac.createGain();
+    musicBus.gain.value = vols.music;
+    musicBus.connect(master);
+    sfxBus = ac.createGain();
+    sfxBus.gain.value = vols.sfx;
+    sfxBus.connect(master);
     pumpTimer = setInterval(pump, 100);
     if (menuOn) spawnMenuBus();
     if (ac.state === "suspended") ac.resume().catch(() => {});
@@ -342,11 +359,17 @@ export function createAudioEngine() {
 
     if (active && songBus) {
       let guard = 0;
-      while (active.nextBar < active.totalBars && active.nextTime < horizon && guard < 8) {
-        try {
-          scheduleSongBar(ac, songBus, active.song, active.nextBar, active.nextTime);
-        } catch {
-          /* 반주 예약 실패는 게임 진행에 영향 없음 */
+      while (active.nextBar < active.endBar && active.nextTime < horizon && guard < 8) {
+        if (active.metronomeOnly) {
+          for (let b = 0; b < 4; b++) {
+            clickTick(ac, songBus, active.nextTime + b * active.beat, b === 0, b === 0 ? 0.07 : 0.05);
+          }
+        } else {
+          try {
+            scheduleSongBar(ac, songBus, active.song, active.nextBar, active.nextTime, active.rate || 1);
+          } catch {
+            /* 반주 예약 실패는 게임 진행에 영향 없음 */
+          }
         }
         active.nextBar++;
         active.nextTime += active.barLen;
@@ -376,7 +399,7 @@ export function createAudioEngine() {
     if (menuBus) fadeOutBus(menuBus);
     menuBus = ac.createGain();
     menuBus.gain.value = MENU_GAIN;
-    menuBus.connect(master);
+    menuBus.connect(musicBus);
     menuBar = 0;
     menuNext = ac.currentTime + 0.18;
     pump();
@@ -385,6 +408,7 @@ export function createAudioEngine() {
   function startMenu() {
     menuOn = true;
     if (!ensure()) return;
+    if (previewOn) stopPreview();
     spawnMenuBus();
   }
 
@@ -403,17 +427,107 @@ export function createAudioEngine() {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // 미리듣기 · 장단 듣기 · 커스텀 채보 녹음용 (메뉴/곡과 별도 버스)
+  // -------------------------------------------------------------------------
+  function stopPreview() {
+    if (previewTimer) {
+      clearTimeout(previewTimer);
+      previewTimer = null;
+    }
+    if (previewBus) {
+      fadeOutBus(previewBus);
+      previewBus = null;
+    }
+    previewOn = false;
+    previewSongId = null;
+  }
+
+  function startPreviewInternal(song, opts = {}) {
+    if (!ensure()) return false;
+    stopMenu();
+    stopPreview();
+    const myBus = ac.createGain();
+    myBus.gain.value = 0.9;
+    myBus.connect(musicBus);
+    previewBus = myBus;
+    const beat = 60 / song.bpm;
+    const barLen = beat * 4;
+    const firstBar = ci(opts.startBar ?? Math.min(2, Math.max(0, song.bars - 1)), 0, Math.max(0, song.bars - 1));
+    const bars = Math.max(1, Math.min(song.bars - firstBar, opts.bars ?? 4));
+    const startAt = ac.currentTime + 0.15;
+    for (let k = 0; k < bars; k++) {
+      try {
+        scheduleSongBar(ac, myBus, song, firstBar + k, startAt + k * barLen, 1);
+      } catch {
+        /* ignore */
+      }
+    }
+    previewOn = true;
+    previewSongId = song.id || "preview";
+    const totalMs = Math.round((0.15 + bars * barLen + 0.35) * 1000);
+    previewTimer = setTimeout(() => {
+      if (previewBus !== myBus) return;
+      fadeOutBus(myBus);
+      previewBus = null;
+      previewOn = false;
+      previewSongId = null;
+      previewTimer = null;
+      if (typeof opts.onEnd === "function") {
+        try {
+          opts.onEnd();
+        } catch {
+          /* ignore */
+        }
+      }
+    }, totalMs);
+    return true;
+  }
+
+  /** 곡 선택 미리듣기: 앞부분 몇 마디를 메뉴 음악 대신 재생합니다. */
+  function startPreview(song, opts = {}) {
+    return startPreviewInternal(song, opts);
+  }
+
+  /** 장단 배우기: 한 장단 패턴을 두 마디 재생합니다. */
+  function playGroovePreview(grooveName, bpm = 96, opts = {}) {
+    const bars = 2;
+    const pseudo = {
+      id: "groove-" + grooveName,
+      title: grooveName,
+      bpm,
+      bars,
+      chords: ["G", "E"],
+      grooves: [grooveName, grooveName],
+      melody: [[], []],
+      chart: ["", ""],
+    };
+    return startPreviewInternal(pseudo, { startBar: 0, bars, onEnd: opts.onEnd });
+  }
+
+  function isPreviewing() {
+    return previewOn;
+  }
+  function previewInfo() {
+    return { on: previewOn, id: previewSongId };
+  }
+
   /** 곡을 시작합니다. 반환값의 t0가 노래 시각 0초에 해당하는 AudioContext 시각입니다. */
   function beginSong(song, opts = {}) {
     if (!ensure()) return null;
     stopMenu();
+    stopPreview();
     active = null;
     fadeOutSong();
     songBus = ac.createGain();
     songBus.gain.value = SONG_GAIN;
-    songBus.connect(master);
-    const beat = 60 / song.bpm;
+    songBus.connect(musicBus);
+    const rate = Math.max(0.25, Math.min(2, Number(opts.rate) || 1));
+    const beat = 60 / (song.bpm * rate);
     const barLen = beat * 4;
+    const startBar = ci(opts.startBar ?? 0, 0, Math.max(0, song.bars - 1));
+    const endBar = ci(opts.endBar ?? song.bars, startBar + 1, song.bars);
+    const metronomeOnly = !!opts.metronomeOnly;
     const leadIn = opts.leadInBeats ?? 4;
     const delay = opts.delay ?? 0.5;
     const countStart = ac.currentTime + delay;
@@ -421,9 +535,9 @@ export function createAudioEngine() {
     for (let k = 0; k < leadIn; k++) {
       clickTick(ac, songBus, countStart + k * beat, k === 0, k === 0 ? 0.075 : 0.055);
     }
-    active = { song, t0, countStart, beat, barLen, nextBar: 0, nextTime: t0, totalBars: song.bars };
+    active = { song, t0, countStart, beat, barLen, nextBar: startBar, endBar, nextTime: t0, rate, metronomeOnly };
     pump();
-    return { t0, countStart, beat, barLen };
+    return { t0, countStart, beat, barLen, startBar, endBar, totalBars: endBar - startBar, rate, metronomeOnly };
   }
 
   /** 진행 중인 곡의 반주를 멈춥니다(카운트인·잔향 포함). */
@@ -435,11 +549,29 @@ export function createAudioEngine() {
   function setMuted(next) {
     muted = !!next;
     if (!ac || !master) return;
-    master.gain.setTargetAtTime(muted ? 0 : VOLUME, ac.currentTime, 0.03);
+    master.gain.setTargetAtTime(muted ? 0 : vols.master, ac.currentTime, 0.03);
   }
 
   function isMuted() {
     return muted;
+  }
+
+  /** 볼륨 설정: 인자는 0~1 비율({ master, music, sfx }). */
+  function setVolumes(next = {}) {
+    if (next.master !== undefined) vols.master = cv(next.master, 0, 1);
+    if (next.music !== undefined) vols.music = cv(next.music, 0, 1);
+    if (next.sfx !== undefined) vols.sfx = cv(next.sfx, 0, 1);
+    if (!ac) return;
+    try {
+      master.gain.setTargetAtTime(muted ? 0 : vols.master, ac.currentTime, 0.03);
+      musicBus.gain.setTargetAtTime(vols.music, ac.currentTime, 0.03);
+      sfxBus.gain.setTargetAtTime(vols.sfx, ac.currentTime, 0.03);
+    } catch {
+      /* ignore */
+    }
+  }
+  function getVolumes() {
+    return { ...vols };
   }
 
   /** 일시정지: AudioContext 자체를 멈춰 소리·시계를 함께 멈춥니다. */
@@ -488,19 +620,19 @@ export function createAudioEngine() {
 
   /** 플레이어가 레인을 쳤을 때 나는 악기 소리 (반주 위에 얹힘) */
   function playHit(lane, power = 1) {
-    if (!ac) return;
-    const t = ac.currentTime + 0.001;
-    if (lane === 0) hitGgwaeng(ac, master, t, 0.085 * power);
-    else if (lane === 1) hitJing(ac, master, t, 0.06 * power, true);
-    else if (lane === 2) hitJangguD(ac, master, t, 0.075 * power);
-    else hitBuk(ac, master, t, 0.1 * power);
+    if (!ac || !sfxBus) return;
+    const tt = ac.currentTime + 0.001;
+    if (lane === 0) hitGgwaeng(ac, sfxBus, tt, 0.085 * power);
+    else if (lane === 1) hitJing(ac, sfxBus, tt, 0.06 * power, true);
+    else if (lane === 2) hitJangguD(ac, sfxBus, tt, 0.075 * power);
+    else hitBuk(ac, sfxBus, tt, 0.1 * power);
   }
 
   /** 보정용 메트로놈 클릭을 오디오 시각(when)에 예약 */
   function clickAt(when, accent = false, gain = 0.09) {
-    if (!ac) return;
+    if (!ac || !sfxBus) return;
     const t = Math.max(when, ac.currentTime + 0.005);
-    clickTick(ac, master, t, accent, accent ? gain : gain * 0.82);
+    clickTick(ac, sfxBus, t, accent, accent ? gain : gain * 0.82);
   }
 
   return {
@@ -509,6 +641,13 @@ export function createAudioEngine() {
     stopMenu,
     beginSong,
     endSong,
+    startPreview,
+    playGroovePreview,
+    stopPreview,
+    isPreviewing,
+    previewInfo,
+    setVolumes,
+    getVolumes,
     suspendAudio,
     resumeAudio,
     setMuted,
@@ -530,8 +669,16 @@ export function createAudioEngine() {
       muted,
       latencyMs: Math.round(latency() * 1000),
       menuOn,
+      previewOn,
+      previewId: previewSongId,
+      masterVol: vols.master,
+      musicVol: vols.music,
+      sfxVol: vols.sfx,
       songActive: !!active,
       nextBar: active ? active.nextBar : 0,
+      endBar: active ? active.endBar : 0,
+      metronomeOnly: active ? active.metronomeOnly : false,
+      rate: active ? active.rate : 0,
       t0: active ? Math.round(active.t0 * 100) / 100 : 0,
       ctxTime: ac ? Math.round(ac.currentTime * 100) / 100 : 0,
     }),

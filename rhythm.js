@@ -27,12 +27,14 @@ export function judgeTiming(diffSec) {
 
 // 정확도 기준 랭크. C(72% 이상)부터 클리어.
 export const RANKS = [
+  { key: "SSS", min: 99.9 },
+  { key: "SS", min: 98.5 },
   { key: "S", min: 96 },
   { key: "A", min: 90 },
   { key: "B", min: 82 },
   { key: "C", min: 72 },
 ];
-export const RANK_ORDER = { S: 5, A: 4, B: 3, C: 2, D: 1, none: 0 };
+export const RANK_ORDER = { SSS: 7, SS: 6, S: 5, A: 4, B: 3, C: 2, D: 1, none: 0 };
 
 export function rankFor(accuracy) {
   for (const r of RANKS) if (accuracy >= r.min) return r.key;
@@ -40,7 +42,7 @@ export function rankFor(accuracy) {
 }
 
 export function isClearedRank(rank) {
-  return rank === "S" || rank === "A" || rank === "B" || rank === "C";
+  return rank === "SSS" || rank === "SS" || rank === "S" || rank === "A" || rank === "B" || rank === "C";
 }
 
 /** 별 1~3개: 클리어 ★1, 정확도 90% 이상 ★1, 놓침 0(풀콤보) ★1 */
@@ -82,5 +84,6 @@ export function formatTime(sec) {
 }
 
 export function formatAccuracy(acc) {
-  return `${acc.toFixed(1)}%`;
+  const v = Math.round(Number(acc) * 10 + 1e-9) / 10;
+  return `${v.toFixed(1)}%`;
 }

@@ -4,8 +4,11 @@ import {
   SONGS,
   GROOVES,
   CHORDS,
+  DIFFICULTIES,
+  DIFF_KEYS,
   noteFreq,
   compileChart,
+  getDifficultyNotes,
   songLengthSec,
 } from "../songs.js";
 import { countUnits } from "../rhythm.js";
@@ -147,6 +150,79 @@ test("채보: 모든 곡이 규칙에 맞게 컴파일된다", () => {
   }
 });
 
+test("채보: 난이도별 15종 채보가 규칙을 지키고 난도가 높아질수록 촘촘하다", () => {
+  assert.deepEqual(Object.keys(DIFFICULTIES), ["easy", "normal", "hard"]);
+  assert.deepEqual(DIFF_KEYS, ["easy", "normal", "hard"]);
+  const density = [];
+  for (const song of SONGS) {
+    const row = {};
+    for (const diff of DIFF_KEYS) {
+      const notes = getDifficultyNotes(song, diff);
+      const label = `${song.id}/${diff}`;
+      assert.ok(notes.length > 20, `${label}: 노트 ${notes.length}개`);
+      const beatSec = 60 / song.bpm;
+      const total = songLengthSec(song);
+      const holds = [[], [], [], []];
+      const tapsByLane = [[], [], [], []];
+      const laneTimes = [[], [], [], []];
+      for (const n of notes) {
+        assert.ok(n.lane >= 0 && n.lane <= 3, `${label}: lane`);
+        assert.ok(n.beat >= 0 && n.beat < song.bars * 4, `${label}: beat 범위`);
+        assert.ok(Math.abs(n.time - n.beat * beatSec) < 1e-9, `${label}: time 변환`);
+        assert.ok(n.time >= 0 && n.time < total + 1e-9, `${label}: time 범위`);
+        if (n.type === "hold") {
+          assert.ok(n.dur > 0 && n.tail > n.time && n.tail <= total + 1e-9, `${label}: hold 길이`);
+          holds[n.lane].push([n.time, n.tail, n.beat, n.beat + n.dur / beatSec]);
+        } else {
+          tapsByLane[n.lane].push(n.beat);
+        }
+        laneTimes[n.lane].push([n.time, n.bar]);
+      }
+      for (let lane = 0; lane < 4; lane++) {
+        // 홀드 겹침 없음
+        holds[lane].sort((a, b) => a[0] - b[0]);
+        for (let i = 1; i < holds[lane].length; i++) {
+          assert.ok(holds[lane][i][0] >= holds[lane][i - 1][1] - 1e-6, `${label} 레인 ${lane}: 홀드 겹침`);
+        }
+        // 같은 레인 같은 시각 노트 중복 없음
+        const times = laneTimes[lane].map((x) => x[0]).sort((a, b) => a - b);
+        for (let i = 1; i < times.length; i++) {
+          assert.ok(times[i] > times[i - 1] + 0.02, `${label} 레인 ${lane}: 같은 시각 중복`);
+        }
+        // 탭이 홀드 안에 들어가지 않음
+        const taps = tapsByLane[lane];
+        for (const tb of taps) {
+          for (const [, , hb0, hb1] of holds[lane]) {
+            assert.ok(!(tb > hb0 + 1e-6 && tb < hb1 - 1e-6), `${label} 레인 ${lane}: 홀드(${hb0}) 안의 탭(${tb})`);
+          }
+        }
+        // 같은 레인 탭 간격 0.3박 이상
+        taps.sort((a, b) => a - b);
+        for (let i = 1; i < taps.length; i++) {
+          assert.ok(taps[i] - taps[i - 1] >= 0.3 - 1e-6, `${label} 레인 ${lane}: 탭 간격 ${(taps[i] - taps[i - 1]).toFixed(2)}박`);
+        }
+      }
+      // 동시 타 최대 2레인
+      const byTime = new Map();
+      for (const n of notes) {
+        const k = n.time.toFixed(4);
+        if (!byTime.has(k)) byTime.set(k, new Set());
+        byTime.get(k).add(n.lane);
+      }
+      for (const lanes of byTime.values()) assert.ok(lanes.size <= 2, `${label}: 동시 타 ${lanes.size}레인`);
+      const units = countUnits(notes);
+      assert.ok(units < 720, `${label}: 유닛 ${units}개`);
+      row[diff] = { notes: notes.length, units };
+    }
+    assert.ok(row.easy.units < row.normal.units, `${song.id}: easy(${row.easy.units}) < normal(${row.normal.units})`);
+    assert.ok(row.normal.units < row.hard.units, `${song.id}: normal(${row.normal.units}) < hard(${row.hard.units})`);
+    assert.ok(row.hard.units <= row.normal.units * 1.9, `${song.id}: hard(${row.hard.units})가 normal(${row.normal.units})의 1.9배 이하`);
+    density.push({ id: song.id, ...row });
+  }
+  // 사람이 읽기 위한 요약(테스트 실패 시 도움)
+  assert.equal(density.length, 5);
+});
+
 test("채보: 난도가 올라갈수록 노트가 촘촘해진다", () => {
   const densities = SONGS.map((song) => {
     const notes = compileChart(song);
@@ -156,4 +232,33 @@ test("채보: 난도가 올라갈수록 노트가 촘촘해진다", () => {
   assert.ok(densities[0] < 2.0, `1번 곡 밀도 ${densities[0].toFixed(2)} nps`);
   assert.ok(densities[4] > densities[0] * 1.3, "5번 곡이 1번 곡보다 촘촘해야 함");
   for (const d of densities) assert.ok(d < 6.5, `밀도 ${d.toFixed(2)} nps`);
+});
+
+test("커스텀 채보: 2마디 패턴을 8마디 곡으로 컴파일할 수 있다", () => {
+  // 커스텀 에디터가 만드는 16분음표 토큰 16개 × 2마디 패턴을 4번 반복한 8마디 곡
+  const makeBar = (hits) =>
+    Array.from({ length: 16 }, (_, i) => hits[i] || ".").join(" ");
+  const barA = makeBar({ 0: "0123", 4: "0" });
+  const barB = makeBar({ 4: "1", 6: "2", 8: "3" });
+  const tokens = [barA, barB, barA, barB, barA, barB, barA, barB];
+  const customSong = {
+    id: "custom-test",
+    title: "테스트 장단",
+    bpm: 120,
+    bars: 8,
+    chords: ["G", "E", "A", "D", "G", "E", "A", "D"],
+    grooves: Array(8).fill("gutgeori"),
+    melody: [[], [], [], [], [], [], [], []],
+    chart: tokens,
+    custom: true,
+  };
+  const notes = compileChart(customSong);
+  assert.equal(notes.length, 32);
+  assert.equal(countUnits(notes), 32);
+  assert.deepEqual([...new Set(notes.map((n) => n.lane))].sort(), [0, 1, 2, 3]);
+  assert.ok(notes.every((n) => n.type === "tap" && n.beat >= 0 && n.beat < 32));
+  // 1마디 첫 자리의 4레인 동시 타가 0·2·4·6마디에 반복된다
+  const bar0 = notes.filter((n) => n.bar === 0 && n.beat === 0);
+  assert.equal(bar0.length, 4);
+  assert.equal(notes.filter((n) => n.bar === 6 && n.beat === 24).length, 4);
 });

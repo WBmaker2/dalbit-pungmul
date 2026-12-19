@@ -635,3 +635,193 @@ export function compileChart(song) {
 export function songLengthSec(song) {
   return song.bars * 4 * (60 / song.bpm);
 }
+
+// ---------------------------------------------------------------------------
+// 난이도별 채보 (쉬움 · 보통 · 어려움)
+//   normal: 채보 원본 그대로
+//   easy  : 4분음표(정수 박) 골격만 남기고 동시 타는 한 레인만, 홀드는 유지
+//   hard  : 원본에 빈 8분음표 자리 노트와 일부 강박 동시 타를 더함
+//           (같은 레인 최소 간격 0.5박, 홀드 주변 여유, 한 시각 최대 2레인 유지)
+// ---------------------------------------------------------------------------
+export const DIFFICULTIES = {
+  easy: { key: "easy", label: "쉬움", order: 1 },
+  normal: { key: "normal", label: "보통", order: 2 },
+  hard: { key: "hard", label: "어려움", order: 3 },
+};
+export const DIFF_KEYS = ["easy", "normal", "hard"];
+
+const DIFF_CACHE = new Map();
+
+function makeEasyNotes(song, base) {
+  const beatSec = 60 / song.bpm;
+  const kept = [];
+  for (const n of base) {
+    if (Math.abs(n.beat - Math.round(n.beat)) > 1e-6) continue;
+    kept.push({ ...n });
+  }
+  // 같은 시각 동시 타 정리: 홀드 우선, 없으면 가장 낮은 레인 하나만
+  const byTime = new Map();
+  for (const n of kept) {
+    const k = n.time.toFixed(4);
+    if (!byTime.has(k)) byTime.set(k, []);
+    byTime.get(k).push(n);
+  }
+  const out = [];
+  for (const group of byTime.values()) {
+    const hold = group.find((n) => n.type === "hold");
+    if (hold) out.push(hold);
+    else out.push(group.slice().sort((a, b) => a.lane - b.lane)[0]);
+  }
+  // 원본에 노트가 있는데 쉬움 채보가 비어 버린 마디는 첫 노트를 살려 준다 (규칙을 지킬 때만)
+  const maxBar = Math.max(...base.map((n) => n.bar));
+  for (let bar = 0; bar <= maxBar; bar++) {
+    const baseBar = base.filter((n) => n.bar === bar);
+    if (!baseBar.length || out.some((n) => n.bar === bar)) continue;
+    const first = baseBar.slice().sort((a, b) => a.time - b.time || a.lane - b.lane)[0];
+    const lane = first.lane;
+    const beat = first.beat;
+    if (out.some((n) => Math.abs(n.beat - beat) < 1e-6)) continue; // 같은 시각 동시 타 방지
+    const okGap = out.every((n) => {
+      if (n.lane !== lane) return true;
+      if (n.type === "hold") {
+        const holdEnd = n.beat + n.dur / beatSec;
+        return beat < n.beat - 0.75 || beat > holdEnd + 0.75;
+      }
+      if (n.type === "hold") return false;
+      return true;
+    });
+    const noOverlap = out.every((n) => {
+      if (n.type !== "hold") return true;
+      const holdEnd = n.beat + n.dur / beatSec;
+      return beat < n.beat - 0.75 || beat > holdEnd + 0.75;
+    });
+    const okTaps = out.every((n) => !(n.lane === lane && n.type === "tap" && Math.abs(n.beat - beat) < 0.5 - 1e-6));
+    if (okGap && noOverlap && okTaps) {
+      out.push({ id: 0, lane, beat, time: first.time, type: "tap", dur: 0, tail: first.time, bar });
+    }
+  }
+  out.sort((a, b) => a.time - b.time || a.lane - b.lane || (a.type === "hold" ? -1 : 1));
+  out.forEach((n, i) => {
+    n.id = i;
+  });
+  return out;
+}
+
+function makeHardNotes(song, base) {
+  const beatSec = 60 / song.bpm;
+  const out = base.map((n) => ({ ...n }));
+  const laneItems = [[], [], [], []];
+  for (const n of base) {
+    laneItems[n.lane].push({ start: n.beat, end: n.type === "hold" ? n.beat + n.dur / beatSec : n.beat, hold: n.type === "hold" });
+  }
+  const events = new Map(); // "beat" -> 노트 배열
+  const addEvent = (beat, note) => {
+    const k = beat.toFixed(3);
+    if (!events.has(k)) events.set(k, []);
+    events.get(k).push(note);
+  };
+  for (const n of base) addEvent(n.beat, n);
+
+  // 같은 레인에 새 노트를 놓아도 되는지: 기존/추가 노트와 0.5박 이상, 홀드 앞뒤 0.75박 여유
+  const laneOk = (lane, beat) => {
+    for (const it of laneItems[lane]) {
+      if (it.hold) {
+        if (beat >= it.start - 0.75 && beat <= it.end + 0.75) return false;
+      } else if (Math.abs(beat - it.start) < 0.5 - 1e-6) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const hasNear = (beat, within, exceptKey) => {
+    for (const [k, evs] of events) {
+      if (exceptKey && k === exceptKey) continue;
+      if (Math.abs(Number(k) - beat) < within - 1e-6 && evs.length) return true;
+    }
+    return false;
+  };
+  const addTap = (lane, beat) => {
+    const time = beat * beatSec;
+    const note = { id: 0, lane, beat, time, type: "tap", dur: 0, tail: time, bar: Math.floor(beat / 4) };
+    out.push(note);
+    laneItems[lane].push({ start: beat, end: beat, hold: false });
+    addEvent(beat, note);
+  };
+
+  // 1) 빈 8분음표 자리(정수 박 바로 앞 반 박) 채우기
+  const sorted = base.slice().sort((a, b) => a.beat - b.beat || a.lane - b.lane);
+  let count = 0;
+  for (const n of sorted) {
+    if (n.type !== "tap") continue;
+    const b = n.beat;
+    if (Math.abs(b - Math.round(b)) > 1e-6 || b < 1) continue;
+    const target = b - 0.5;
+    const k = target.toFixed(3);
+    const atTarget = events.get(k) || [];
+    if (atTarget.length >= 2) continue;
+    // 16분음표 밀집 구간(±0.25박 안에 다른 노트)은 건너뛴다
+    if (hasNear(target, 0.25, null)) continue;
+    const used = new Set(atTarget.map((x) => x.lane));
+    for (const x of events.get(b.toFixed(3)) || []) used.add(x.lane);
+    // 직전 노트 레인(같은 레인 8분 연타) → 다음 레인 순으로 후보
+    const prev = out
+      .filter((x) => x.type === "tap" && x.beat < target - 1e-6)
+      .sort((a, c) => c.beat - a.beat || a.lane - c.lane)[0];
+    const order = [];
+    if (prev) order.push(prev.lane);
+    for (let d = 1; d <= 4; d++) order.push((n.lane + d) % 4);
+    let chosen = -1;
+    for (const lane of order) {
+      if (used.has(lane) || !laneOk(lane, target)) continue;
+      chosen = lane;
+      break;
+    }
+    if (chosen < 0) continue;
+    // 네 번에 한 번은 비워 리듬에 숨을 준다
+    if (count % 4 === 3) {
+      count++;
+      continue;
+    }
+    count++;
+    addTap(chosen, target);
+  }
+
+  // 2) 3박 주기로 강박에 동시 타(2레인) 한 번씩 추가
+  for (const n of sorted) {
+    if (n.type !== "tap") continue;
+    const b = n.beat;
+    if (Math.abs(b - Math.round(b)) > 1e-6) continue;
+    const k = b.toFixed(3);
+    const at = events.get(k) || [];
+    if (at.length !== 1) continue;
+    if (hasNear(b, 0.25, k)) continue;
+    if (Math.round(b) % 6 !== 4) continue;
+    const lane0 = at[0].lane;
+    for (let d = 2; d <= 4; d++) {
+      const lane = (lane0 + d) % 4;
+      if (!laneOk(lane, b)) continue;
+      addTap(lane, b);
+      break;
+    }
+  }
+
+  out.sort((a, b) => a.time - b.time || a.lane - b.lane || (a.type === "hold" ? -1 : 1));
+  out.forEach((n, i) => {
+    n.id = i;
+  });
+  return out;
+}
+
+/** 난이도별 노트 목록 (호출한 쪽에서 변형하지 말고 복사해서 사용). */
+export function getDifficultyNotes(song, difficulty = "normal") {
+  const diff = DIFFICULTIES[difficulty] ? difficulty : "normal";
+  const key = `${song.id}:${diff}`;
+  if (DIFF_CACHE.has(key)) return DIFF_CACHE.get(key);
+  const base = compileChart(song);
+  let notes;
+  if (diff === "normal") notes = base;
+  else if (diff === "easy") notes = makeEasyNotes(song, base);
+  else notes = makeHardNotes(song, base);
+  DIFF_CACHE.set(key, notes);
+  return notes;
+}

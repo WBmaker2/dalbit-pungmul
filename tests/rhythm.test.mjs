@@ -35,8 +35,12 @@ test("judgeTiming: 창(초) 안쪽은 단계별 판정, 바깥은 miss", () => {
   assert.ok(JUDGE_INFO.great.base > JUDGE_INFO.good.base);
 });
 
-test("rankFor / isClearedRank: S·A·B·C, 72% 미만은 D(미클리어)", () => {
-  assert.equal(rankFor(100), "S");
+test("rankFor / isClearedRank: SSS·SS·S·A·B·C, 72% 미만은 D(미클리어)", () => {
+  assert.equal(rankFor(100), "SSS");
+  assert.equal(rankFor(99.9), "SSS");
+  assert.equal(rankFor(99.89), "SS");
+  assert.equal(rankFor(98.5), "SS");
+  assert.equal(rankFor(98.49), "S");
   assert.equal(rankFor(96), "S");
   assert.equal(rankFor(95.99), "A");
   assert.equal(rankFor(90), "A");
@@ -46,11 +50,15 @@ test("rankFor / isClearedRank: S·A·B·C, 72% 미만은 D(미클리어)", () =>
   assert.equal(rankFor(72), "C");
   assert.equal(rankFor(71.99), "D");
   assert.equal(rankFor(0), "D");
+  assert.equal(isClearedRank("SSS"), true);
+  assert.equal(isClearedRank("SS"), true);
   assert.equal(isClearedRank("C"), true);
   assert.equal(isClearedRank("S"), true);
   assert.equal(isClearedRank("D"), false);
   assert.equal(betterRank("A", "B"), "A");
   assert.equal(betterRank("C", "S"), "S");
+  assert.equal(betterRank("SS", "S"), "SS");
+  assert.equal(betterRank("SSS", "SS"), "SSS");
   assert.equal(betterRank("none", "D"), "D");
 });
 

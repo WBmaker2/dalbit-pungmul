@@ -1,11 +1,18 @@
 // 달빛 풍물단 — Moonlit Pungmul Rhythm
 // Canvas 2D + WebAudio only. No external image or sound assets.
 //
-// 조작: 떨어지는 노트가 판정선에 닿을 때 4개 레인을 터치·클릭하거나 키보드 D F J K로 두드립니다.
-//       곡을 끝까지 치면 정확도에 따라 S/A/B/C 랭크와 별 1~3개가 주어지고, 클리어하면 다음 곡이 열립니다.
-// 키보드: D F J K 레인, Space/Enter 확인, Esc/P 일시정지, Esc 닫기·돌아가기, M 소리, ↑ ↓ 곡 선택.
+// 조작: 떨어지는 노트가 판정선에 닿을 때 4개 레인을 터치·클릭하거나 키보드로 두드립니다(기본 D F J K, 설정에서 변경 가능).
+//       곡을 끝까지 치면 정확도에 따라 SSS/SS/S/A/B/C 랭크와 별 1~3개가 주어지고, 클리어하면 다음 곡이 열립니다.
+// 키보드: D F J K 레인, Space/Enter 확인, Esc/P 일시정지, Esc 닫기·돌아가기, M 소리, ↑ ↓ 곡 선택, R 결과에서 한 번 더.
 
-import { SONGS, compileChart, songLengthSec } from "./songs.js";
+import {
+  SONGS,
+  DIFFICULTIES,
+  DIFF_KEYS,
+  compileChart,
+  getDifficultyNotes,
+  songLengthSec,
+} from "./songs.js";
 import {
   JUDGE_INFO,
   GOOD_WINDOW,
@@ -43,14 +50,25 @@ const ui = {
   titleScreen: $("title-screen"),
   titleBest: $("title-best"),
   titleCollected: $("title-collected"),
+  titleRankTitle: $("title-rank-title"),
   startBtn: $("start-btn"),
   settingsBtn: $("settings-btn"),
+  helpBtn: $("help-btn"),
+  learnBtn: $("learn-btn"),
+  customBtn: $("custom-btn"),
   updatesBtn: $("updates-btn"),
   selectScreen: $("select-screen"),
+  diffBtns: $("diff-btns"),
+  sortBtn: $("sort-btn"),
+  weeklyChip: $("weekly-chip"),
   selectList: $("select-list"),
+  selectDetail: $("select-detail"),
   selectStartBtn: $("select-start-btn"),
   selectStartLabel: $("select-start-label"),
+  previewBtn: $("preview-btn"),
+  practiceBtn: $("practice-btn"),
   selectSettingsBtn: $("select-settings-btn"),
+  coopBtn: $("coop-btn"),
   selectHomeBtn: $("select-home-btn"),
   pauseScreen: $("pause-screen"),
   pauseDesc: $("pause-desc"),
@@ -61,15 +79,24 @@ const ui = {
   resultsScreen: $("results-screen"),
   resultsEyebrow: $("results-eyebrow"),
   resultsTitle: $("results-title"),
+  resultsMeta: $("results-meta"),
   rankBadge: $("rank-badge"),
   finalAccuracy: $("final-accuracy"),
   finalBest: $("final-best"),
   resultStars: $("result-stars"),
   finalScore: $("final-score"),
   recordBadge: $("record-badge"),
+  perfectBadge: $("perfect-badge"),
+  allPerfectBadge: $("allperfect-badge"),
   statCombo: $("stat-combo"),
   statPerfect: $("stat-perfect"),
   statMiss: $("stat-miss"),
+  timingBox: $("timing-box"),
+  timingText: $("timing-text"),
+  applyOffsetBtn: $("apply-offset-btn"),
+  weakBox: $("weak-box"),
+  weakText: $("weak-text"),
+  practiceWeakBtn: $("practice-weak-btn"),
   unlockNote: $("unlock-note"),
   primaryBtn: $("primary-btn"),
   primaryLabel: $("primary-label"),
@@ -86,7 +113,55 @@ const ui = {
   calTap: $("cal-tap"),
   calStatus: $("cal-status"),
   offsetReset: $("offset-reset"),
+  volMaster: $("vol-master"),
+  volMasterVal: $("vol-master-val"),
+  volMusic: $("vol-music"),
+  volMusicVal: $("vol-music-val"),
+  volSfx: $("vol-sfx"),
+  volSfxVal: $("vol-sfx-val"),
+  keyBtns: $("key-btns"),
+  keyStatus: $("key-status"),
+  toggleSymbols: $("toggle-symbols"),
+  toggleFx: $("toggle-fx"),
+  fullscreenBtn: $("fullscreen-btn"),
+  exportCsvBtn: $("export-csv-btn"),
+  exportJsonBtn: $("export-json-btn"),
+  importJsonFile: $("import-json-file"),
+  recordIoStatus: $("record-io-status"),
+  recordSummary: $("record-summary"),
+  resetAllBtn: $("reset-all-btn"),
   settingsCloseBtn: $("settings-close-btn"),
+  tutorialScreen: $("tutorial-screen"),
+  tutorialCloseBtn: $("tutorial-close-btn"),
+  tutorialEyebrow: $("tutorial-eyebrow"),
+  tutorialTitle: $("tutorial-title"),
+  practiceScreen: $("practice-screen"),
+  practiceSongDesc: $("practice-song-desc"),
+  practiceRangeChip: $("practice-range-chip"),
+  practiceStart: $("practice-start"),
+  practiceEnd: $("practice-end"),
+  practiceRateBtns: $("practice-rate-btns"),
+  practiceHandBtns: $("practice-hand-btns"),
+  practiceMetro: $("practice-metro"),
+  practiceStartBtn: $("practice-start-btn"),
+  practiceCloseBtn: $("practice-close-btn"),
+  learnScreen: $("learn-screen"),
+  learnList: $("learn-list"),
+  learnCloseBtn: $("learn-close-btn"),
+  customScreen: $("custom-screen"),
+  customName: $("custom-name"),
+  customBpm: $("custom-bpm"),
+  customGroove: $("custom-groove"),
+  customRecordBtn: $("custom-record-btn"),
+  customPads: $("custom-pads"),
+  customStatus: $("custom-status"),
+  customSaveBtn: $("custom-save-btn"),
+  customCloseBtn: $("custom-close-btn"),
+  customCount: $("custom-count"),
+  customList: $("custom-list"),
+  customExportBtn: $("custom-export-btn"),
+  customImportFile: $("custom-import-file"),
+  customIoStatus: $("custom-io-status"),
   updatesScreen: $("updates-screen"),
   updatesCloseBtn: $("updates-close-btn"),
   live: $("live-region"),
@@ -102,8 +177,12 @@ const LANE_COLORS = [
   { hex: "#ff8a7a", rgb: "255, 138, 122", light: "#ffd9d2", dark: "#b94a3e", name: "장구" },
   { hex: "#7fe3c0", rgb: "127, 227, 192", light: "#d8fff2", dark: "#2f9478", name: "북" },
 ];
-const KEY_LANES = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
-const KEY_LABELS = ["D", "F", "J", "K"];
+const LANE_SYMBOLS = ["✦", "●", "▲", "■"];
+const DEFAULT_KEYS = ["KeyD", "KeyF", "KeyJ", "KeyK"];
+const RESERVED_CODES = new Set([
+  "Escape", "KeyP", "KeyM", "Space", "Enter", "NumpadEnter",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Backspace", "Unidentified", "KeyR",
+]);
 const SPEEDS = {
   slow: { label: "느리게", approach: 1.85 },
   normal: { label: "보통", approach: 1.45 },
@@ -114,6 +193,29 @@ const MUTE_KEY = "dalbit-pungmul-muted";
 const CAL_BEATS = 8;
 const CAL_BEAT = 0.75; // 80 BPM
 const FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
+
+// 칭호와 상모 리본 색 (모은 별 0~45개)
+const TITLES = [
+  { min: 0, name: "새내기 풍물꾼", ribbon: ["#ffd166", "#ff8a7a"] },
+  { min: 6, name: "마을 장단꾼", ribbon: ["#8fe3c4", "#7cc0ff"] },
+  { min: 15, name: "신명 나는 풍물패", ribbon: ["#ff8a7a", "#c2a6ff"] },
+  { min: 30, name: "달빛 풍물단", ribbon: ["#9bb8ff", "#ffd166"] },
+  { min: 45, name: "전설의 풍물대장", ribbon: ["#ffe08a", "#ffffff"] },
+];
+function titleFor(stars) {
+  let tier = TITLES[0];
+  for (const x of TITLES) if (stars >= x.min) tier = x;
+  return tier;
+}
+
+const GROOVE_LABELS = { semachi: "세마치", gutgeori: "굿거리", jajin: "자진모리", hwimori: "휘모리" };
+const CUSTOM_BPMS = [84, 96, 108, 120, 132];
+const LEARN_CARDS = [
+  { key: "semachi", name: "세마치", bpm: 84, desc: "3+3+2로 굴러가는 느긋한 장단. ‘달 뜨는 마당’과 ‘한바탕 대동놀이’ 첫 구간이 이 장단에서 영감을 받았어요." },
+  { key: "gutgeori", name: "굿거리", bpm: 96, desc: "통통 튀는 네 박자 장단. ‘신명 나는 저녁’이 이 장단에서 영감을 받았어요." },
+  { key: "jajin", name: "자진모리", bpm: 112, desc: "몰아치는 ‘덕-덕’ 장구가 특징. ‘꽹과리 질주’가 이 장단에서 영감을 받았어요." },
+  { key: "hwimori", name: "휘모리", bpm: 128, desc: "빠르게 몰아치는 장단. ‘별 쏟아지는 밤’과 ‘한바탕 대동놀이’ 후반이 이 장단에서 영감을 받았어요." },
+];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -164,6 +266,22 @@ function eventPerf(e) {
   const ts = e.timeStamp;
   return ts > now - 3000 && ts <= now + 60 ? ts : now;
 }
+function downloadTextFile(filename, text, mime) {
+  try {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 let prefersReducedMotion = false;
 try {
@@ -179,10 +297,108 @@ try {
 }
 
 // ---------------------------------------------------------------------------
-// Save data (localStorage)
+// Save data (localStorage) — v2: 난이도별 기록 · 설정 확장 · 커스텀 채보 (v1 자동 이관)
 // ---------------------------------------------------------------------------
+function emptyRec() {
+  return { rank: "none", accuracy: 0, score: 0, maxCombo: 0, stars: 0, cleared: false, fullCombo: false, plays: 0 };
+}
 function defaultSave() {
-  return { songs: {}, settings: { speed: "normal", offsetMs: 0 } };
+  return {
+    songs: {},
+    settings: {
+      speed: "normal",
+      offsetMs: 0,
+      uiDifficulty: "normal",
+      keys: DEFAULT_KEYS.slice(),
+      volumes: { master: 90, music: 90, sfx: 100 },
+      reduceFx: false,
+      noteSymbols: false,
+      tutorialSeen: false,
+    },
+    recent: {},
+    customCharts: [],
+  };
+}
+function sanitizeRec(r) {
+  if (!r || typeof r !== "object") return emptyRec();
+  const rank = ["SSS", "SS", "S", "A", "B", "C", "D", "none"].includes(r.rank) ? r.rank : "none";
+  return {
+    rank,
+    accuracy: Number.isFinite(+r.accuracy) ? clamp(Math.round(+r.accuracy * 100) / 100, 0, 100) : 0,
+    score: Number.isFinite(+r.score) ? Math.max(0, Math.floor(+r.score)) : 0,
+    maxCombo: Number.isFinite(+r.maxCombo) ? Math.max(0, Math.floor(+r.maxCombo)) : 0,
+    stars: clamp(Math.floor(+r.stars) || 0, 0, 3),
+    cleared: !!r.cleared || (rank !== "D" && rank !== "none"),
+    fullCombo: !!r.fullCombo,
+    plays: Math.max(0, Math.floor(+r.plays) || 0),
+  };
+}
+function sanitizeKeys(arr) {
+  const used = new Set();
+  const out = [null, null, null, null];
+  if (Array.isArray(arr)) {
+    for (let i = 0; i < 4; i++) {
+      const k = arr[i];
+      if (typeof k === "string" && /^[A-Za-z0-9]+$/.test(k) && !RESERVED_CODES.has(k) && !used.has(k)) {
+        out[i] = k;
+        used.add(k);
+      }
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    if (out[i]) continue;
+    let k = DEFAULT_KEYS.find((d) => !used.has(d));
+    if (!k) {
+      const pool = "ABCDEFGHIJKLNOQRSTUVWXYZ0123456789";
+      const ch = [...pool].find((c) => !used.has("Key" + c));
+      k = "Key" + ch;
+    }
+    out[i] = k;
+    used.add(k);
+  }
+  return out;
+}
+function isValidCustomChart(c) {
+  return (
+    c &&
+    typeof c === "object" &&
+    typeof c.id === "string" &&
+    typeof c.title === "string" &&
+    CUSTOM_BPMS.includes(Number(c.bpm)) &&
+    !!GROOVE_LABELS[c.groove] &&
+    Array.isArray(c.events) &&
+    c.events.length > 0 &&
+    c.events.every(
+      (e) =>
+        Array.isArray(e) &&
+        e.length === 2 &&
+        Number.isInteger(e[0]) &&
+        e[0] >= 0 &&
+        e[0] < 32 &&
+        Number.isInteger(e[1]) &&
+        e[1] >= 0 &&
+        e[1] <= 3
+    )
+  );
+}
+function normalizeCustomChart(c) {
+  const seen = new Set();
+  const events = [];
+  for (const [slot, lane] of c.events) {
+    const k = slot + ":" + lane;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    events.push([slot, lane]);
+  }
+  events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return {
+    id: String(c.id).slice(0, 48) || "custom-" + Date.now().toString(36),
+    title: String(c.title).trim().slice(0, 18) || "내 장단",
+    bpm: Number(c.bpm),
+    groove: c.groove,
+    events,
+    createdAt: Number(c.createdAt) || Date.now(),
+  };
 }
 function sanitizeSave(raw) {
   const base = defaultSave();
@@ -191,23 +407,37 @@ function sanitizeSave(raw) {
     for (const song of SONGS) {
       const r = raw.songs[song.id];
       if (!r || typeof r !== "object") continue;
-      const rank = ["S", "A", "B", "C", "D", "none"].includes(r.rank) ? r.rank : "none";
-      base.songs[song.id] = {
-        rank,
-        accuracy: Number.isFinite(+r.accuracy) ? clamp(Math.round(+r.accuracy * 100) / 100, 0, 100) : 0,
-        score: Number.isFinite(+r.score) ? Math.max(0, Math.floor(+r.score)) : 0,
-        maxCombo: Number.isFinite(+r.maxCombo) ? Math.max(0, Math.floor(+r.maxCombo)) : 0,
-        stars: clamp(Math.floor(+r.stars) || 0, 0, 3),
-        cleared: !!r.cleared || (rank !== "D" && rank !== "none"),
-        fullCombo: !!r.fullCombo,
-        plays: Math.max(0, Math.floor(+r.plays) || 0),
-      };
+      if (r.easy === undefined && r.normal === undefined && r.hard === undefined) {
+        // v1 평면 기록 → normal 난이도 기록으로 이관
+        base.songs[song.id] = { easy: emptyRec(), normal: sanitizeRec(r), hard: emptyRec() };
+      } else {
+        base.songs[song.id] = { easy: sanitizeRec(r.easy), normal: sanitizeRec(r.normal), hard: sanitizeRec(r.hard) };
+      }
     }
   }
   const s = raw.settings || {};
   base.settings.speed = SPEEDS[s.speed] ? s.speed : "normal";
   const off = Number(s.offsetMs);
   base.settings.offsetMs = Number.isFinite(off) ? clamp(Math.round(off / 5) * 5, -250, 250) : 0;
+  base.settings.uiDifficulty = DIFFICULTIES[s.uiDifficulty] ? s.uiDifficulty : "normal";
+  base.settings.keys = sanitizeKeys(s.keys);
+  const v = s.volumes || {};
+  const cv = (x, d) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? clamp(Math.round(n / 5) * 5, 0, 100) : d;
+  };
+  base.settings.volumes = { master: cv(v.master, 90), music: cv(v.music, 90), sfx: cv(v.sfx, 100) };
+  base.settings.reduceFx = !!s.reduceFx;
+  base.settings.noteSymbols = !!s.noteSymbols;
+  base.settings.tutorialSeen = !!s.tutorialSeen;
+  if (raw.recent && typeof raw.recent === "object") {
+    for (const [k, val] of Object.entries(raw.recent)) {
+      if (Number.isFinite(+val)) base.recent[k] = +val;
+    }
+  }
+  if (Array.isArray(raw.customCharts)) {
+    base.customCharts = raw.customCharts.filter(isValidCustomChart).slice(0, 12).map(normalizeCustomChart);
+  }
   return base;
 }
 let save = sanitizeSave(
@@ -222,12 +452,19 @@ let save = sanitizeSave(
 function saveNow() {
   writeStore(STORE_KEY, JSON.stringify(save));
 }
-const EMPTY_REC = { rank: "none", accuracy: 0, score: 0, maxCombo: 0, stars: 0, cleared: false, fullCombo: false, plays: 0 };
-function songRecord(song) {
-  return save.songs[song.id] || EMPTY_REC;
+const EMPTY_REC = emptyRec();
+function songRecord(song, diff) {
+  const d = DIFFICULTIES[diff] ? diff : "normal";
+  const block = save.songs[song.id];
+  return (block && block[d]) || EMPTY_REC;
+}
+function anyCleared(song) {
+  return DIFF_KEYS.some((d) => !!songRecord(song, d).cleared);
 }
 function isUnlocked(idx) {
-  return idx === 0 || songRecord(SONGS[idx - 1]).cleared;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= SONGS.length) return false;
+  if (idx === 0) return true;
+  return anyCleared(SONGS[idx - 1]);
 }
 function highestUnlockedIndex() {
   let idx = 0;
@@ -239,19 +476,65 @@ function unlockedCount() {
   for (let i = 0; i < SONGS.length; i++) if (isUnlocked(i)) n++;
   return n;
 }
+function maxStars() {
+  return SONGS.length * DIFF_KEYS.length * 3;
+}
 function totalStars() {
-  return SONGS.reduce((s, song) => s + songRecord(song).stars, 0);
+  let n = 0;
+  for (const song of SONGS) for (const d of DIFF_KEYS) n += songRecord(song, d).stars;
+  return n;
+}
+function weeklyChallenge() {
+  const d = new Date();
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((date - yearStart) / 86400000 + 1) / 7);
+  const songIdx = mod(week + date.getUTCFullYear(), SONGS.length);
+  const diffs = ["normal", "hard", "easy"];
+  return { song: SONGS[songIdx], songIdx, difficulty: diffs[week % 3], week };
 }
 
-// 미리 채보를 컴파일해 둡니다 (곡 데이터는 불변).
-const SONG_NOTES = new Map(SONGS.map((song) => [song.id, compileChart(song)]));
+// 레인 키 매핑 (설정에서 변경 가능)
+let keyLanes = {};
+let keyLabels = ["D", "F", "J", "K"];
+function codeToLabel(code) {
+  if (!code) return "?";
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (code.startsWith("Numpad")) return "N" + code.slice(6);
+  const map = {
+    Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+    BracketLeft: "[", BracketRight: "]", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`",
+  };
+  return map[code] || code.slice(0, 3);
+}
+function rebuildKeys() {
+  keyLanes = {};
+  save.settings.keys.forEach((code, lane) => {
+    keyLanes[code] = lane;
+  });
+  keyLabels = save.settings.keys.map(codeToLabel);
+}
+function syncKeyHints() {
+  document.querySelectorAll("[data-keyhint]").forEach((el) => {
+    const lane = Number(el.dataset.keyhint);
+    if (lane >= 0 && lane < 4) el.textContent = keyLabels[lane];
+  });
+  const titleHint = document.getElementById("title-keys-hint");
+  if (titleHint) titleHint.textContent = `레인 터치·클릭 또는 키보드 ${keyLabels.join(" ")}`;
+}
 
 // ---------------------------------------------------------------------------
-// Audio engine & mute
+// Audio engine & mute & volumes
 // ---------------------------------------------------------------------------
 const engine = createAudioEngine();
 engine.setMuted(readStore(MUTE_KEY, "0") === "1");
-
+function applyVolumes() {
+  const v = save.settings.volumes;
+  engine.setVolumes({ master: v.master / 100, music: v.music / 100, sfx: v.sfx / 100 });
+}
 function syncMuteButton() {
   const m = engine.isMuted();
   ui.muteBtn.setAttribute("aria-pressed", String(m));
@@ -276,19 +559,27 @@ let t = 0; // 시각 효과용 시계 (일시정지 중 멈춤)
 let last = performance.now();
 
 let scene = "title"; // title | select | playing | paused | results
-let modal = null; // null | "settings" | "updates"
+let modal = null; // null | "settings" | "updates" | "tutorial" | "practice" | "learn" | "custom"
 let modalReturn = null;
 let play = null;
 let selectIndex = 0;
+let selectSort = "difficulty"; // difficulty | recent
+let selectCoop = false;
 let resultAt = 0;
 let cal = null;
+let keyCaptureLane = null;
+let tutorialContinue = false;
+let practiceDraft = null; // { songIdx, difficulty }
+let customRecState = null;
+let customDraftEvents = [];
+let guardPushed = false;
 
 let backdropCanvas = null;
 let backdropKey = "";
 let playField = null;
 let attractField = null;
 let hudCache = { score: -1, acc: "", progress: -1 };
-let results = { mode: "replay", nextSong: null }; // 결과 화면 기본 동작: "next" | "retry" | "replay"
+let results = { mode: "replay", nextSong: null, practice: false, custom: false, recommendOffset: null, weak: null };
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -581,6 +872,7 @@ const FIREFLIES = (() => {
 })();
 
 function drawSkyDynamic() {
+  if (save.settings.reduceFx || prefersReducedMotion) return;
   for (const s of TWINKLES) {
     const a = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
     ctx.fillStyle = `rgba(255, 246, 214, ${a.toFixed(3)})`;
@@ -809,7 +1101,15 @@ function drawNotePill(lane, cx, cy, w, h, alpha = 1) {
   ctx.strokeStyle = "rgba(255, 255, 255, 0.86)";
   ctx.lineWidth = 1.7;
   ctx.stroke();
-  drawInstrument(ctx, lane, cx, cy + 0.5, h * 0.3, { simple: true });
+  const sym = save.settings.noteSymbols;
+  drawInstrument(ctx, lane, sym ? cx - w * 0.13 : cx, cy + 0.5, h * 0.3, { simple: true });
+  if (sym) {
+    ctx.fillStyle = "rgba(20, 14, 40, 0.8)";
+    ctx.font = `900 ${Math.round(h * 0.44)}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(LANE_SYMBOLS[lane], cx + w * 0.25, cy + 0.5);
+  }
   ctx.restore();
 }
 
@@ -913,6 +1213,23 @@ function drawReceptor(field, lane, cx, flash, ring, held, showKey, keyLabel, pre
   }
   const sc = 1 + 0.15 * Math.min(1, flash) + (held ? 0.045 * Math.sin(t * 38) : 0);
   drawInstrument(ctx, lane, cx, field.judgeY, r * sc, { glow: Math.max(Math.min(1, flash), held ? 0.75 : 0) });
+  if (save.settings.noteSymbols && showKey) {
+    const bx = cx + r * 0.9;
+    const by = field.judgeY - r * 0.92;
+    const br = Math.max(8, r * 0.36);
+    ctx.fillStyle = "rgba(10, 8, 28, 0.88)";
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = L.hex;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = "#fff4df";
+    ctx.font = `900 ${Math.round(br * 1.15)}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(LANE_SYMBOLS[lane], bx, by + 0.5);
+  }
   if (showKey) {
     const kw = 28;
     const kh = 23;
@@ -1036,28 +1353,33 @@ function drawComboAndJudge() {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    // 상모 리본: 콤보가 오를수록 빠르고 넓게 원을 그리며 돈다
-    ctx.save();
-    ctx.translate(cx, y);
-    const spinT = prefersReducedMotion ? 0.4 : 1;
-    ctx.rotate(t * spinT * (2.6 + Math.min(P.combo, 40) * 0.2));
-    const rr = baseSize * 1.16;
-    ctx.lineCap = "round";
-    for (let k = 0; k < 2; k++) {
-      const rad = rr + k * baseSize * 0.22;
-      const a0 = k * Math.PI + 0.25;
-      const a1 = a0 + Math.PI * 0.82;
-      ctx.strokeStyle = k === 0 ? "rgba(255, 209, 102, 0.62)" : "rgba(255, 138, 122, 0.55)";
-      ctx.lineWidth = baseSize * 0.1;
-      ctx.beginPath();
-      ctx.arc(0, 0, rad, a0, a1);
-      ctx.stroke();
-      ctx.fillStyle = k === 0 ? "rgba(255, 224, 138, 0.86)" : "rgba(255, 160, 140, 0.82)";
-      ctx.beginPath();
-      ctx.arc(Math.cos(a1) * rad, Math.sin(a1) * rad, baseSize * 0.07, 0, Math.PI * 2);
-      ctx.fill();
+    // 상모 리본: 칭호 색으로, 콤보가 오를수록 빠르고 넓게 원을 그리며 돈다 (연출 줄이기면 생략)
+    if (!save.settings.reduceFx) {
+      const tier = titleFor(totalStars());
+      const spinT = prefersReducedMotion ? 0.4 : 1;
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.rotate(t * spinT * (2.6 + Math.min(P.combo, 40) * 0.2));
+      const rr = baseSize * 1.16;
+      ctx.lineCap = "round";
+      for (let k = 0; k < 2; k++) {
+        const rad = rr + k * baseSize * 0.22;
+        const a0 = k * Math.PI + 0.25;
+        const a1 = a0 + Math.PI * 0.82;
+        ctx.globalAlpha = k === 0 ? 0.66 : 0.58;
+        ctx.strokeStyle = tier.ribbon[k];
+        ctx.lineWidth = baseSize * 0.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, a0, a1);
+        ctx.stroke();
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = tier.ribbon[k];
+        ctx.beginPath();
+        ctx.arc(Math.cos(a1) * rad, Math.sin(a1) * rad, baseSize * 0.07, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
     ctx.font = `900 ${Math.round(baseSize * pop)}px ${FONT}`;
     ctx.lineJoin = "round";
     ctx.lineWidth = baseSize * 0.18;
@@ -1105,6 +1427,16 @@ function drawPlayScene() {
   if (!P || !f) return;
   const live = scene === "playing" || scene === "paused";
   drawLaneTracks(f);
+  if (P.coop && live) {
+    ctx.save();
+    ctx.font = `800 11px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255, 244, 223, 0.62)";
+    ctx.fillText("왼손 · 꽹과리·징", f.x + f.w * 0.25, f.y + 27);
+    ctx.fillText("오른손 · 장구·북", f.x + f.w * 0.75, f.y + 27);
+    ctx.restore();
+  }
   const now = P.now;
   const approach = P.approach;
   const fallDist = f.judgeY - f.y;
@@ -1156,7 +1488,7 @@ function drawPlayScene() {
     let held = false;
     if (live) for (const n of P.notes) if (n.state === "holding" && n.lane === lane) { held = true; break; }
     const pressed = flash > 0.3 || held;
-    drawReceptor(f, lane, laneCenter(f, lane), flash, P.ring[lane], held, !isCoarse, KEY_LABELS[lane], pressed);
+    drawReceptor(f, lane, laneCenter(f, lane), flash, P.ring[lane], held, !isCoarse, keyLabels[lane], pressed);
   }
 
   if (!live) return;
@@ -1175,6 +1507,10 @@ function syncOverlays() {
   ui.resultsScreen.hidden = scene !== "results";
   ui.settingsScreen.hidden = modal !== "settings";
   ui.updatesScreen.hidden = modal !== "updates";
+  ui.tutorialScreen.hidden = modal !== "tutorial";
+  ui.practiceScreen.hidden = modal !== "practice";
+  ui.learnScreen.hidden = modal !== "learn";
+  ui.customScreen.hidden = modal !== "custom";
   ui.hud.setAttribute("aria-hidden", scene === "playing" || scene === "paused" ? "false" : "true");
 }
 
@@ -1200,26 +1536,54 @@ function blurActive() {
 function updateTitleProgress() {
   let best = null;
   for (const song of SONGS) {
-    const r = songRecord(song);
-    if (r.cleared && (!best || r.accuracy > best.accuracy)) best = { rank: r.rank, accuracy: r.accuracy };
+    for (const d of DIFF_KEYS) {
+      const r = songRecord(song, d);
+      if (r.cleared && (!best || r.accuracy > best.accuracy)) best = { rank: r.rank, accuracy: r.accuracy };
+    }
   }
   ui.titleBest.textContent = best ? `${best.rank} · ${formatAccuracy(best.accuracy)}` : "아직 기록이 없어요";
-  ui.titleCollected.textContent = `해금한 곡 ${unlockedCount()}/${SONGS.length} · 별 ${totalStars()}/${SONGS.length * 3}`;
+  const stars = totalStars();
+  ui.titleCollected.textContent = `해금한 곡 ${unlockedCount()}/${SONGS.length} · 별 ${stars}/${maxStars()}`;
+  const tier = titleFor(stars);
+  ui.titleRankTitle.textContent = tier.name;
+  ui.titleRankTitle.title = `별을 모으면 칭호와 상모 리본 색이 바뀌어요 (현재 별 ${stars}/${maxStars()})`;
 }
 
 // ---------------------------------------------------------------------------
 // 곡 선택
 // ---------------------------------------------------------------------------
+function sortedSongIndices() {
+  const arr = SONGS.map((s, i) => i);
+  if (selectSort === "recent") {
+    const rec = save.recent || {};
+    arr.sort((a, b) => (rec[SONGS[b].id] || 0) - (rec[SONGS[a].id] || 0) || a - b);
+  } else {
+    arr.sort((a, b) => SONGS[a].difficulty - SONGS[b].difficulty || a - b);
+  }
+  return arr;
+}
+
 function renderSelect() {
+  const diff = save.settings.uiDifficulty;
+  const diffLabel = DIFFICULTIES[diff].label;
+  ui.diffBtns.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.diff === diff)));
+  ui.sortBtn.textContent = selectSort === "recent" ? "최근순" : "난도순";
+  ui.sortBtn.setAttribute("aria-label", `곡 정렬 바꾸기 (현재 ${selectSort === "recent" ? "최근순" : "난도순"})`);
+  const w = weeklyChallenge();
+  ui.weeklyChip.textContent = `이번 주 챌린지 · 「${w.song.title}」 ${DIFFICULTIES[w.difficulty].label}`;
+  ui.coopBtn.setAttribute("aria-pressed", String(selectCoop));
   ui.selectList.innerHTML = "";
-  SONGS.forEach((song, idx) => {
+  ui.selectList.setAttribute("role", "listbox");
+  for (const idx of sortedSongIndices()) {
+    const song = SONGS[idx];
     const unlocked = isUnlocked(idx);
-    const rec = songRecord(song);
+    const rec = songRecord(song, diff);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "song-card" + (idx === selectIndex ? " selected" : "") + (unlocked ? "" : " locked");
     btn.dataset.idx = String(idx);
-    btn.setAttribute("aria-pressed", String(idx === selectIndex));
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(idx === selectIndex));
     if (!unlocked) btn.disabled = true;
     const len = formatTime(songLengthSec(song));
     const starsHtml = [0, 1, 2].map((k) => `<span class="${k < rec.stars ? "on" : ""}">★</span>`).join("");
@@ -1231,61 +1595,134 @@ function renderSelect() {
     } else {
       rankHtml = `<span class="song-rank ${rec.cleared ? "rank-" + rec.rank : "rank-none"}" aria-hidden="true">${rec.cleared ? rec.rank : "–"}</span>`;
       bestHtml = rec.cleared
-        ? `<span class="song-best${rec.rank === "S" || rec.rank === "A" ? " gold" : ""}">최고 ${formatAccuracy(rec.accuracy)}</span>`
+        ? `<span class="song-best${["SSS", "SS", "S", "A"].includes(rec.rank) ? " gold" : ""}">최고 ${formatAccuracy(rec.accuracy)}</span>`
         : `<span class="song-best">아직 클리어 전</span>`;
     }
     const stateText = unlocked
       ? rec.cleared
-        ? `최고 랭크 ${rec.rank}, 정확도 ${formatAccuracy(rec.accuracy)}, 별 ${rec.stars}개`
-        : "아직 클리어 전"
+        ? `${diffLabel} 난이도 최고 랭크 ${rec.rank}, 정확도 ${formatAccuracy(rec.accuracy)}, 별 ${rec.stars}개`
+        : `${diffLabel} 난이도, 아직 클리어 전`
       : "잠김. 이전 곡을 클리어하면 열려요";
-    btn.setAttribute("aria-label", `${song.title}, ${song.difficultyLabel} 난이도, ${song.bpm} BPM, ${stateText}`);
+    btn.setAttribute("aria-label", `${song.title}, 곡 난도 ${song.difficultyLabel}, ${song.bpm} BPM, ${stateText}`);
     const shortJangdan = song.jangdan.replace("에서 영감", "");
     btn.innerHTML = `${rankHtml}
       <span class="song-main">
         <span class="song-title">${song.title}</span>
-        <span class="song-meta">${shortJangdan} · ${song.bpm} BPM · ${len} · ${song.difficultyLabel}</span>
+        <span class="song-meta">${shortJangdan} · ${song.bpm} BPM · ${len} · ${diffLabel} 난이도</span>
       </span>
       <span class="song-side">
         <span class="song-stars" aria-hidden="true">${starsHtml}</span>
         ${bestHtml}
       </span>`;
     ui.selectList.append(btn);
-  });
+  }
   updateSelectStart();
+  updateSelectDetail();
+  syncSelectButtons();
 }
 
 function updateSelectStart() {
   const song = SONGS[selectIndex];
-  const label = `「${song.title}」 공연 시작`;
+  const diffLabel = DIFFICULTIES[save.settings.uiDifficulty].label;
+  const label = selectCoop ? `「${song.title}」 2인 협동 공연 시작` : `「${song.title}」 ${diffLabel} 난이도 공연 시작`;
   ui.selectStartLabel.textContent = label;
   ui.selectStartBtn.setAttribute("aria-label", label);
+}
+
+function updateSelectDetail() {
+  const song = SONGS[selectIndex];
+  const diff = save.settings.uiDifficulty;
+  const diffLabel = DIFFICULTIES[diff].label;
+  const unlocked = isUnlocked(selectIndex);
+  const rec = songRecord(song, diff);
+  let html = "";
+  if (!unlocked) {
+    html = `<b>잠김</b> — 이전 곡을 아무 난이도로든 C 랭크(정확도 72%) 이상으로 클리어하면 열려요.`;
+  } else if (rec.cleared) {
+    html = `<b>${diffLabel}</b> 난이도 · 최고 랭크 <b>${rec.rank}</b> · 정확도 <b>${formatAccuracy(rec.accuracy)}</b> · 최고 콤보 <b>×${rec.maxCombo}</b> · 도전 <b>${rec.plays}회</b>${rec.fullCombo ? " · 풀콤보 달성!" : ""}`;
+  } else {
+    html = `<b>${diffLabel}</b> 난이도 · 아직 클리어 전이에요. C 랭크(정확도 72%) 이상이면 다음 곡이 열려요. · 도전 ${rec.plays}회`;
+  }
+  if (selectCoop) html += ` · <b>2인 협동</b>: 왼손(${keyLabels[0]}·${keyLabels[1]})은 꽹과리·징, 오른손(${keyLabels[2]}·${keyLabels[3]})은 장구·북!`;
+  ui.selectDetail.innerHTML = html;
+}
+
+function syncSelectButtons() {
+  const info = engine.previewInfo();
+  const song = SONGS[selectIndex];
+  const on = engine.isPreviewing() && info.id === (song && song.id);
+  ui.previewBtn.textContent = on ? "미리듣기 끄기" : "미리듣기";
+  ui.previewBtn.setAttribute("aria-pressed", String(on));
 }
 
 function selectSong(idx) {
   if (idx < 0 || idx >= SONGS.length || !isUnlocked(idx) || idx === selectIndex) return;
   selectIndex = idx;
-  [...ui.selectList.children].forEach((el, i) => {
+  [...ui.selectList.children].forEach((el) => {
+    const i = Number(el.dataset.idx);
     el.classList.toggle("selected", i === selectIndex);
-    el.setAttribute("aria-pressed", String(i === selectIndex));
+    el.setAttribute("aria-selected", String(i === selectIndex));
   });
+  if (engine.isPreviewing()) {
+    // 미리듣기 중에 곡을 바꾸면 새 곡 미리듣기로 이어서
+    const song = SONGS[selectIndex];
+    engine.startPreview(song, {
+      startBar: Math.min(2, song.bars - 1),
+      bars: 4,
+      onEnd: () => {
+        if (scene === "select" && !modal) engine.startMenu();
+        syncSelectButtons();
+      },
+    });
+  }
   updateSelectStart();
-  ui.live.textContent = `${SONGS[idx].title} 선택됨. Enter나 공연 시작 버튼으로 시작하세요.`;
+  updateSelectDetail();
+  syncSelectButtons();
+  ui.live.textContent = `${SONGS[idx].title} 선택됨. ${DIFFICULTIES[save.settings.uiDifficulty].label} 난이도. Enter나 공연 시작 버튼으로 시작하세요.`;
 }
 
 function moveSelection(dir) {
-  for (let step = 1; step <= SONGS.length; step++) {
-    const ni = mod(selectIndex + dir * step, SONGS.length);
-    if (isUnlocked(ni)) {
-      selectSong(ni);
-      break;
-    }
+  // 화면에 보이는 정렬 순서를 따라 다음 열린 곡으로 이동
+  const order = sortedSongIndices().filter((i) => isUnlocked(i));
+  const pos = order.indexOf(selectIndex);
+  if (pos < 0) return;
+  selectSong(order[mod(pos + dir, order.length)]);
+}
+
+function stopSelectPreview(restartMenu = true) {
+  if (engine.isPreviewing()) engine.stopPreview();
+  if (restartMenu && scene === "select" && !modal) engine.startMenu();
+  syncSelectButtons();
+}
+
+function togglePreviewSelected() {
+  const idx = selectIndex;
+  const song = SONGS[idx];
+  if (!isUnlocked(idx)) return;
+  const info = engine.previewInfo();
+  if (engine.isPreviewing() && info.id === song.id) {
+    engine.stopPreview();
+    engine.startMenu();
+    syncSelectButtons();
+    ui.live.textContent = "미리듣기를 멈췄어요.";
+    return;
   }
+  engine.startPreview(song, {
+    startBar: Math.min(2, song.bars - 1),
+    bars: 4,
+    onEnd: () => {
+      if (scene === "select" && !modal) engine.startMenu();
+      syncSelectButtons();
+    },
+  });
+  syncSelectButtons();
+  ui.live.textContent = `「${song.title}」 미리듣기를 재생합니다.`;
 }
 
 function showSelect(preferIdx) {
   modal = null;
   play = null;
+  keyCaptureLane = null;
   scene = "select";
   selectIndex = Number.isInteger(preferIdx) && isUnlocked(preferIdx) ? preferIdx : highestUnlockedIndex();
   renderSelect();
@@ -1293,40 +1730,92 @@ function showSelect(preferIdx) {
   computeLayout();
   engine.startMenu();
   blurActive();
+  pushGuard();
+  updateTitleProgress();
   focusLater(ui.selectStartBtn, () => scene === "select" && !modal);
-  ui.live.textContent = `곡 선택 화면. ${SONGS[selectIndex].title}이 선택되어 있습니다.`;
+  ui.live.textContent = `곡 선택 화면. ${SONGS[selectIndex].title}이 선택되어 있습니다. 난이도는 ${DIFFICULTIES[save.settings.uiDifficulty].label}입니다.`;
 }
 
 function startSelectedSong() {
   if (!isUnlocked(selectIndex)) return;
-  startSong(SONGS[selectIndex]);
+  startSong(SONGS[selectIndex], { difficulty: save.settings.uiDifficulty, coop: selectCoop });
 }
 
-// ---------------------------------------------------------------------------
-// 플레이 진행
-// ---------------------------------------------------------------------------
-function startSong(song) {
+function hudSubtitleFor(song, difficulty, practice, coop) {
+  if (practice) {
+    const hand = practice.oneHand === "left" ? " · 왼손만" : practice.oneHand === "right" ? " · 오른손만" : "";
+    const range = practice.startBar === 0 && practice.endBar === song.bars ? "전체" : `${practice.startBar + 1}~${practice.endBar}마디`;
+    return `연습 · ${DIFFICULTIES[difficulty].label} · ${practice.rate}x · ${range}${hand}${practice.metronomeOnly ? " · 메트로놈" : ""}`;
+  }
+  if (song.custom) return `커스텀 채보 · ${GROOVE_LABELS[song.groove] || ""} · ${song.bpm} BPM`;
+  return `${song.jangdan} · ${song.bpm} BPM · ${DIFFICULTIES[difficulty].label}${coop ? " · 2인 협동" : ""}`;
+}
+
+function startSong(song, opts = {}) {
   modal = null;
+  keyCaptureLane = null;
   blurActive();
   engine.resumeAudio();
-  const info = engine.beginSong(song, { leadInBeats: 4, delay: 0.5 });
+  const isCustom = !!song.custom;
+  const difficulty = isCustom ? "normal" : DIFFICULTIES[opts.difficulty] ? opts.difficulty : "normal";
+  const practice = opts.practice ? { ...opts.practice } : null;
+  const coop = !practice && !isCustom && !!opts.coop;
+  const oneHand = practice ? practice.oneHand || "both" : "both";
+  const rangeStart = practice ? clamp(practice.startBar | 0, 0, song.bars - 1) : 0;
+  const rangeEnd = practice ? clamp(practice.endBar | 0, rangeStart + 1, song.bars) : song.bars;
+  const rate = practice ? clamp(Number(practice.rate) || 1, 0.5, 1.5) : 1;
+  const metronomeOnly = practice ? !!practice.metronomeOnly : false;
+  const info = engine.beginSong(song, {
+    leadInBeats: 4,
+    delay: 0.5,
+    rate,
+    startBar: rangeStart,
+    endBar: rangeEnd,
+    metronomeOnly,
+  });
   if (!info) {
     ui.live.textContent = "오디오를 시작할 수 없어요. 브라우저 설정을 확인해 주세요.";
     return;
   }
-  const notes = SONG_NOTES.get(song.id).map((n) => ({ ...n, state: "pending", judge: null, source: null }));
+  const allNotes = isCustom ? compileChart(song) : getDifficultyNotes(song, difficulty);
+  const origBeat = 60 / song.bpm;
+  const startSecOrig = rangeStart * 4 * origBeat;
+  const endSecOrig = rangeEnd * 4 * origBeat;
+  const allowed = oneHand === "left" ? [0, 1] : oneHand === "right" ? [2, 3] : [0, 1, 2, 3];
+  const notes = [];
+  for (const n of allNotes) {
+    if (n.time < startSecOrig - 1e-6 || n.time >= endSecOrig - 1e-6) continue;
+    if (!allowed.includes(n.lane)) continue;
+    const time = (n.time - startSecOrig) / rate;
+    const tail = (n.tail - startSecOrig) / rate;
+    notes.push({ ...n, time, tail, dur: tail - time, state: "pending", judge: null, source: null });
+  }
+  notes.sort((a, b) => a.time - b.time || a.lane - b.lane || (a.type === "hold" ? -1 : 1));
+  notes.forEach((n, i) => {
+    n.id = i;
+  });
   const totalUnits = countUnits(notes);
+  const totalSec = (endSecOrig - startSecOrig) / rate;
   const approach = (SPEEDS[save.settings.speed] || SPEEDS.normal).approach;
   play = {
     song,
     idx: SONGS.indexOf(song),
+    difficulty,
+    practice,
+    custom: isCustom,
+    coop,
     notes,
     totalUnits,
-    totalSec: songLengthSec(song),
+    totalSec,
     t0: info.t0,
     countStart: info.countStart,
     beat: info.beat,
     barLen: info.barLen,
+    rate,
+    startBar: rangeStart,
+    endBar: rangeEnd,
+    oneHand,
+    metronomeOnly,
     approach,
     now: engine.heardTime() - info.t0,
     score: 0,
@@ -1336,6 +1825,9 @@ function startSong(song) {
     counts: { perfect: 0, great: 0, good: 0, miss: 0 },
     weightSum: 0,
     doneUnits: 0,
+    biasSum: 0,
+    biasCount: 0,
+    barStats: {},
     holding: new Map(),
     holdBySource: new Map(),
     flash: [0, 0, 0, 0],
@@ -1346,12 +1838,19 @@ function startSong(song) {
   };
   hudCache = { score: -1, acc: "", progress: -1 };
   ui.hudSong.textContent = song.title;
-  ui.hudJangdan.textContent = `${song.jangdan} · ${song.bpm} BPM`;
+  ui.hudJangdan.textContent = hudSubtitleFor(song, difficulty, practice, coop);
   scene = "playing";
   syncOverlays();
   computeLayout();
   updateHud(true);
-  ui.live.textContent = `${song.title} 공연 시작! 잠시 후 네 번의 박자가 울리면 레인을 두드려요.`;
+  pushGuard();
+  if (practice) {
+    ui.live.textContent = `연습 시작! ${song.title} ${rangeStart + 1}~${rangeEnd}마디, 속도 ${rate}배${metronomeOnly ? ", 메트로놈만" : ""}.`;
+  } else if (isCustom) {
+    ui.live.textContent = `커스텀 채보 「${song.title}」 공연 시작!`;
+  } else {
+    ui.live.textContent = `${song.title} ${DIFFICULTIES[difficulty].label} 난이도 공연 시작!${coop ? " 2인 협동: 왼손은 꽹과리·징, 오른손은 장구·북." : ""} 잠시 후 네 번의 박자가 울리면 레인을 두드려요.`;
+  }
 }
 
 function updateHud(force = false) {
@@ -1374,6 +1873,14 @@ function updateHud(force = false) {
   }
 }
 
+function addBarStat(bar, weight, units) {
+  const P = play;
+  if (!P || bar === undefined || bar === null) return;
+  const b = P.barStats[bar] || (P.barStats[bar] = { w: 0, u: 0 });
+  b.w += weight;
+  b.u += units;
+}
+
 function registerHit(key, lane, opts = {}) {
   const P = play;
   const info = JUDGE_INFO[key];
@@ -1384,9 +1891,15 @@ function registerHit(key, lane, opts = {}) {
   P.weightSum += info.weight;
   P.doneUnits += 1;
   P.score += unitScore(info.base, P.combo);
+  addBarStat(opts.bar, info.weight, 1);
+  if (opts.diff !== undefined) {
+    P.biasSum += opts.diff;
+    P.biasCount += 1;
+  }
   P.flash[lane] = 1;
   P.ring[lane] = 0;
   P.judge = { key, age: 0 };
+  if (P.combo >= 25 && P.combo % 25 === 0) ui.live.textContent = `${P.combo} 콤보 달성!`;
   if (!opts.silent) engine.playHit(lane, key === "perfect" ? 1 : key === "great" ? 0.85 : 0.7);
 }
 
@@ -1414,7 +1927,7 @@ function pressLane(lane, source, perfMs) {
     return;
   }
   const key = judgeTiming(bestDiff);
-  registerHit(key, lane);
+  registerHit(key, lane, { bar: best.bar, diff: bestDiff });
   if (best.type === "hold") {
     best.state = "holding";
     best.source = source;
@@ -1426,11 +1939,12 @@ function pressLane(lane, source, perfMs) {
   }
 }
 
-function addMissUnits(count, lane) {
+function addMissUnits(count, lane, bar) {
   const P = play;
   P.counts.miss += count;
   P.doneUnits += count;
   P.combo = 0;
+  addBarStat(bar, 0, count);
   if (lane >= 0) P.flash[lane] = 0;
 }
 
@@ -1440,7 +1954,7 @@ function completeHold(n) {
   n.state = "done";
   P.holding.delete(n.id);
   if (n.source !== undefined) P.holdBySource.delete(n.source);
-  registerHit("perfect", n.lane);
+  registerHit("perfect", n.lane, { bar: n.bar });
 }
 
 function releaseSource(source, perfMs) {
@@ -1462,7 +1976,7 @@ function releaseSource(source, perfMs) {
     completeHold(n);
   } else {
     n.state = "done";
-    addMissUnits(1, n.lane);
+    addMissUnits(1, n.lane, n.bar);
     P.judge = { key: "miss", age: 0 };
   }
 }
@@ -1485,11 +1999,8 @@ function updatePlaying(dt) {
     for (const n of P.notes) {
       if (n.state === "pending" && now > n.time + GOOD_WINDOW + 0.02) {
         n.state = "done";
-        if (n.type === "hold") {
-          addMissUnits(2, n.lane);
-        } else {
-          addMissUnits(1, n.lane);
-        }
+        if (n.type === "hold") addMissUnits(2, n.lane, n.bar);
+        else addMissUnits(1, n.lane, n.bar);
         P.judge = { key: "miss", age: 0 };
       } else if (n.state === "holding" && now >= n.tail - 0.12) {
         completeHold(n);
@@ -1503,64 +2014,170 @@ function updatePlaying(dt) {
   updateHud();
 }
 
+/** 가장 취약한 연속 2마디 구간 (정확도 88% 미만일 때만) */
+function weakestWindow(P) {
+  if (!P || !P.barStats) return null;
+  let best = null;
+  for (let s = P.startBar; s < P.endBar; s++) {
+    let w = 0;
+    let u = 0;
+    for (let b = s; b < Math.min(s + 2, P.endBar); b++) {
+      const st = P.barStats[b];
+      if (st) {
+        w += st.w;
+        u += st.u;
+      }
+    }
+    if (u < 4) continue;
+    const acc = (w / u) * 100;
+    if (!best || acc < best.acc) best = { start: s, end: Math.min(s + 1, P.endBar - 1), acc, u };
+  }
+  return best && best.acc < 88 ? best : null;
+}
+
 function finishSong() {
   const P = play;
   if (!P || P.finished) return;
   P.finished = true;
   const song = P.song;
   const remaining = P.totalUnits - P.doneUnits;
-  if (remaining > 0) {
-    P.counts.miss += remaining;
-    P.doneUnits = P.totalUnits;
-  }
+  if (remaining > 0) P.counts.miss += remaining;
+  P.doneUnits = P.totalUnits;
   const accuracy = accuracyOf(P.weightSum, P.totalUnits);
   const rank = rankFor(accuracy);
   const cleared = isClearedRank(rank);
   const misses = P.counts.miss;
-  const fullCombo = misses === 0;
+  const fullCombo = misses === 0 && P.totalUnits > 0;
+  const allPerfect = P.counts.perfect === P.totalUnits && P.totalUnits > 0;
   const stars = starsFor(accuracy, misses, cleared);
   const score = P.score;
+  const isPractice = !!P.practice;
+  const isCustom = !!P.custom;
+  const official = !isPractice && !isCustom && P.idx >= 0;
 
-  const prev = songRecord(song);
-  const wasCleared = !!prev.cleared;
-  const newRecord = cleared && (score > prev.score || accuracy > prev.accuracy + 1e-6 || !wasCleared);
-  // 클리어하지 못한 판은 최고 기록을 갱신하지 않고 도전 횟수만 올립니다.
-  const nextRec = cleared
-    ? {
-        rank: betterRank(rank, prev.rank === "none" ? "D" : prev.rank),
-        accuracy: Math.round(Math.max(prev.accuracy, accuracy) * 100) / 100,
-        score: Math.max(prev.score, score),
-        maxCombo: Math.max(prev.maxCombo, P.maxCombo),
-        stars: Math.max(prev.stars, stars),
-        cleared: true,
-        fullCombo: !!prev.fullCombo || fullCombo,
-        plays: (prev.plays || 0) + 1,
-      }
-    : { ...prev, plays: (prev.plays || 0) + 1 };
-  save.songs[song.id] = nextRec;
-  saveNow();
-  const nextSong = SONGS[P.idx + 1] || null;
-  const newlyUnlocked = cleared && !wasCleared && !!nextSong;
-  engine.endSong();
-
-  // 결과 화면 기본 동작: 다음 곡이 열려 있으면 '다음 곡 도전', 아니면 '다시 도전'/'한 번 더'
-  const nextUnlocked = !!nextSong && isUnlocked(P.idx + 1);
-  const clearedLast = cleared && P.idx === SONGS.length - 1;
+  let nextRec = { ...EMPTY_REC };
+  let nextSong = null;
+  let newlyUnlocked = false;
+  let nextUnlocked = false;
+  let newRecord = false;
   let mode;
   let primaryText;
   let primarySubText = "";
-  if (nextUnlocked) {
-    mode = "next";
-    primaryText = "다음 곡 도전";
-    primarySubText = `「${nextSong.title}」`;
-  } else if (!cleared) {
-    mode = "retry";
-    primaryText = "다시 도전";
+
+  let nextWasUnlocked = false;
+  if (official) {
+    const prev = songRecord(song, P.difficulty);
+    const wasCleared = !!prev.cleared;
+    nextWasUnlocked = P.idx + 1 < SONGS.length && isUnlocked(P.idx + 1);
+    newRecord = cleared && (score > prev.score || accuracy > prev.accuracy + 1e-6 || !wasCleared);
+    nextRec = cleared
+      ? {
+          rank: betterRank(rank, prev.rank === "none" ? "D" : prev.rank),
+          accuracy: Math.round(Math.max(prev.accuracy, accuracy) * 100) / 100,
+          score: Math.max(prev.score, score),
+          maxCombo: Math.max(prev.maxCombo, P.maxCombo),
+          stars: Math.max(prev.stars, stars),
+          cleared: true,
+          fullCombo: !!prev.fullCombo || fullCombo,
+          plays: (prev.plays || 0) + 1,
+        }
+      : { ...prev, plays: (prev.plays || 0) + 1 };
+    if (!save.songs[song.id]) save.songs[song.id] = { easy: emptyRec(), normal: emptyRec(), hard: emptyRec() };
+    save.songs[song.id][P.difficulty] = nextRec;
+    if (!save.recent) save.recent = {};
+    save.recent[song.id] = Date.now();
+    saveNow();
+    nextSong = SONGS[P.idx + 1] || null;
+    nextUnlocked = !!nextSong && isUnlocked(P.idx + 1);
+    newlyUnlocked = cleared && !nextWasUnlocked && nextUnlocked;
+    if (nextUnlocked) {
+      mode = "next";
+      primaryText = "다음 곡 도전";
+      primarySubText = `「${nextSong.title}」`;
+    } else if (!cleared) {
+      mode = "retry";
+      primaryText = "다시 도전";
+    } else {
+      mode = "replay";
+      primaryText = "한 번 더";
+    }
   } else {
     mode = "replay";
-    primaryText = "한 번 더";
+    primaryText = isPractice ? "다시 연습" : "한 번 더";
   }
-  results = { mode, nextSong: mode === "next" ? nextSong : null };
+
+  const weak = official ? weakestWindow(P) : null;
+  let recommendOffset = null;
+  if (P.biasCount >= 8) {
+    const meanMs = Math.round((P.biasSum / P.biasCount) * 1000);
+    const target = clamp(Math.round((save.settings.offsetMs - meanMs) / 5) * 5, -250, 250);
+    if (Math.abs(meanMs) >= 12 && target !== save.settings.offsetMs) recommendOffset = target;
+  }
+  results = { mode, nextSong: mode === "next" ? nextSong : null, practice: isPractice, custom: isCustom, recommendOffset, weak };
+  engine.endSong();
+
+  // ---- 결과 화면 ----
+  ui.resultsEyebrow.textContent = isPractice ? "연습 완료!" : isCustom ? "커스텀 공연 완료!" : cleared ? "공연 완료!" : "조금만 더!";
+  ui.resultsTitle.textContent = song.title;
+  ui.resultsMeta.textContent = isPractice
+    ? `연습 모드 · ${DIFFICULTIES[P.difficulty].label} · ${P.rate}x · ${P.startBar + 1}~${P.endBar}마디${P.oneHand === "left" ? " · 왼손만" : P.oneHand === "right" ? " · 오른손만" : ""}${P.metronomeOnly ? " · 메트로놈" : ""}`
+    : isCustom
+      ? `커스텀 채보 · ${GROOVE_LABELS[song.groove] || ""} · ${song.bpm} BPM`
+      : `${DIFFICULTIES[P.difficulty].label} 난이도 · ${song.jangdan}${P.coop ? " · 2인 협동" : ""}`;
+  ui.rankBadge.dataset.rank = rank;
+  ui.rankBadge.textContent = rank;
+  ui.rankBadge.setAttribute("aria-label", `랭크 ${rank}`);
+  ui.finalAccuracy.textContent = `정확도 ${formatAccuracy(accuracy)}`;
+  ui.finalBest.textContent = official
+    ? nextRec.cleared
+      ? `최고 기록 ${fmt(nextRec.score)}점 · ${formatAccuracy(nextRec.accuracy)}`
+      : "아직 클리어 기록이 없어요"
+    : isPractice
+      ? "연습 결과는 기록에 저장되지 않아요"
+      : "커스텀 채보는 기록에 저장되지 않아요";
+  ui.finalScore.textContent = fmt(score);
+  ui.recordBadge.hidden = !(official && newRecord);
+  ui.perfectBadge.hidden = !(official && fullCombo);
+  ui.allPerfectBadge.hidden = !(official && allPerfect);
+  ui.statCombo.textContent = `×${P.maxCombo}`;
+  ui.statPerfect.textContent = `${P.counts.perfect}개`;
+  ui.statMiss.textContent = `${misses}개`;
+
+  // 판정 방향 피드백 · 보정 추천
+  ui.timingBox.hidden = false;
+  if (P.biasCount === 0) {
+    ui.timingText.textContent = "판정 데이터가 충분하지 않아요. 다음 판에서 방향을 분석해 드릴게요.";
+    ui.applyOffsetBtn.hidden = true;
+  } else {
+    const meanMs = Math.round((P.biasSum / P.biasCount) * 1000);
+    if (Math.abs(meanMs) < 12) {
+      ui.timingText.innerHTML = `박자가 아주 안정적이에요! 평균 <b>${Math.abs(meanMs)}ms</b> ${meanMs >= 0 ? "느린" : "빠른"} 편이에요.`;
+      ui.applyOffsetBtn.hidden = true;
+    } else {
+      const dir = meanMs > 0 ? "늦게" : "빠르게";
+      let txt = `평균 <b>${Math.abs(meanMs)}ms ${dir}</b> 치고 있어요.`;
+      if (recommendOffset !== null) {
+        txt += ` 보정을 <b>${formatOffset(recommendOffset)}</b>로 조정해 보세요.`;
+        ui.applyOffsetBtn.hidden = false;
+        ui.applyOffsetBtn.textContent = `보정 ${formatOffset(recommendOffset)} 적용`;
+        ui.applyOffsetBtn.dataset.offset = String(recommendOffset);
+      } else {
+        txt += " 현재 보정값이 적절해요.";
+        ui.applyOffsetBtn.hidden = true;
+      }
+      ui.timingText.innerHTML = txt;
+    }
+  }
+
+  // 약점 구간
+  if (weak) {
+    ui.weakBox.hidden = false;
+    ui.weakText.innerHTML = `아쉬운 구간: <b>${weak.start + 1}~${weak.end + 1}마디</b> (정확도 ${weak.acc.toFixed(0)}%) — 이 구간만 따로 연습해 볼까요?`;
+  } else {
+    ui.weakBox.hidden = true;
+  }
+
+  // 기본 버튼 / 보조 버튼
   ui.primaryLabel.textContent = primaryText;
   ui.primarySub.hidden = !primarySubText;
   ui.primarySub.textContent = primarySubText;
@@ -1570,25 +2187,17 @@ function finishSong() {
   ui.retryBtn.textContent = cleared ? "한 번 더" : "다시 도전";
   ui.retryBtn.setAttribute("aria-label", cleared ? "이 곡을 한 번 더 공연" : "이 곡에 다시 도전");
 
-  ui.resultsEyebrow.textContent = cleared ? "공연 완료!" : "조금만 더!";
-  ui.resultsTitle.textContent = song.title;
-  ui.rankBadge.dataset.rank = rank;
-  ui.rankBadge.textContent = rank;
-  ui.rankBadge.setAttribute("aria-label", `랭크 ${rank}`);
-  ui.finalAccuracy.textContent = `정확도 ${formatAccuracy(accuracy)}`;
-  ui.finalBest.textContent = nextRec.cleared
-    ? `최고 기록 ${fmt(nextRec.score)}점 · ${formatAccuracy(nextRec.accuracy)}`
-    : "아직 클리어 기록이 없어요";
-  ui.finalScore.textContent = fmt(score);
-  ui.recordBadge.hidden = !newRecord;
-  ui.statCombo.textContent = `×${P.maxCombo}`;
-  ui.statPerfect.textContent = `${P.counts.perfect}개`;
-  ui.statMiss.textContent = `${misses}개`;
+  const clearedLast = official && cleared && P.idx === SONGS.length - 1;
   ui.unlockNote.hidden = !(newlyUnlocked || clearedLast);
   ui.unlockNote.classList.toggle("final", clearedLast);
   if (newlyUnlocked) ui.unlockNote.textContent = `다음 곡 「${nextSong.title}」이 열렸어요!`;
   else if (clearedLast) ui.unlockNote.textContent = "5곡을 모두 클리어했어요! 달빛 풍물단의 전설이 되었어요!";
-  ui.resultsKeyhint.textContent = mode === "next" ? "Enter 다음 곡 도전 · R 한 번 더" : `Enter로 ${mode === "retry" ? "다시 도전" : "한 번 더"}`;
+  else if (isPractice) {
+    ui.unlockNote.hidden = false;
+    ui.unlockNote.textContent = "연습 결과는 기록에 저장되지 않아요. 준비가 되면 곡 선택에서 공연에 도전해 보세요!";
+  }
+  ui.resultsKeyhint.textContent =
+    mode === "next" ? "Enter 다음 곡 도전 · R 한 번 더" : isPractice ? "Enter로 다시 연습" : `Enter로 ${mode === "retry" ? "다시 도전" : "한 번 더"}`;
   ui.resultStars.setAttribute("aria-label", `별 ${stars}개`);
   starEls.forEach((el) => {
     el.classList.remove("filled");
@@ -1604,16 +2213,25 @@ function finishSong() {
   }, 60);
   scene = "results";
   resultAt = performance.now();
+  updateTitleProgress();
   syncOverlays();
   focusLater(ui.primaryBtn, () => scene === "results" && !modal);
-  ui.live.textContent = `공연 종료. ${song.title}, 정확도 ${formatAccuracy(accuracy)}, 랭크 ${rank}, 점수 ${fmt(score)}점. ${newRecord ? "새 최고 기록입니다. " : ""}${newlyUnlocked ? `다음 곡 ${nextSong.title}이 열렸습니다. ` : ""}${mode === "next" ? `다음 곡 도전 버튼으로 ${nextSong.title}에 바로 도전할 수 있습니다.` : ""}`;
+  ui.live.textContent = `공연 종료. ${song.title}, 정확도 ${formatAccuracy(accuracy)}, 랭크 ${rank}, 점수 ${fmt(score)}점. ${official ? (newRecord ? "새 최고 기록입니다. " : "") : isPractice ? "연습 결과입니다. " : "커스텀 채보 결과입니다. "}${official && newlyUnlocked ? `다음 곡 ${nextSong.title}이 열렸습니다. ` : ""}${mode === "next" ? `다음 곡 도전 버튼으로 ${nextSong.title}에 바로 도전할 수 있습니다.` : ""}`;
+}
+
+/** 현재 곡을 같은 설정(난이도·연습·커스텀·협동)으로 다시 시작 */
+function replayCurrent() {
+  if (!play) return;
+  if (play.practice) startSong(play.song, { difficulty: play.difficulty, practice: { ...play.practice } });
+  else if (play.custom) startSong(play.song, { custom: true });
+  else startSong(play.song, { difficulty: play.difficulty, coop: play.coop });
 }
 
 /** 결과 화면의 기본 버튼 동작: 다음 곡이 열려 있으면 다음 곡, 아니면 현재 곡 다시 도전 */
 function primaryAction() {
   if (!play) return;
-  if (results.mode === "next" && results.nextSong) startSong(results.nextSong);
-  else startSong(play.song);
+  if (results.mode === "next" && results.nextSong) startSong(results.nextSong, { difficulty: play.difficulty, coop: play.coop });
+  else replayCurrent();
 }
 
 function pauseGame() {
@@ -1637,14 +2255,24 @@ function resumeGame() {
   ui.live.textContent = "공연을 이어서 진행합니다.";
 }
 
+function pauseToSelect() {
+  const idx = play && play.idx >= 0 ? play.idx : -1;
+  engine.resumeAudio();
+  engine.endSong();
+  showSelect(idx);
+}
+
 function goHome() {
   if (modal) closeModal();
   modal = null;
+  keyCaptureLane = null;
   engine.resumeAudio();
+  engine.stopPreview();
   engine.stopMenu();
   engine.endSong();
   play = null;
   scene = "title";
+  dropGuard();
   computeLayout();
   syncOverlays();
   updateTitleProgress();
@@ -1663,7 +2291,85 @@ function renderSettings() {
   ui.speedBtns.querySelectorAll(".seg-btn").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.speed === s.speed)));
   ui.offsetSlider.value = String(s.offsetMs);
   ui.offsetValue.textContent = formatOffset(s.offsetMs);
+  const v = s.volumes;
+  ui.volMaster.value = String(v.master);
+  ui.volMasterVal.textContent = `${v.master}%`;
+  ui.volMusic.value = String(v.music);
+  ui.volMusicVal.textContent = `${v.music}%`;
+  ui.volSfx.value = String(v.sfx);
+  ui.volSfxVal.textContent = `${v.sfx}%`;
+  ui.keyBtns.querySelectorAll(".key-btn").forEach((b) => {
+    const lane = Number(b.dataset.lane);
+    b.textContent = keyCaptureLane === lane ? "키 입력…" : keyLabels[lane];
+    b.setAttribute("aria-pressed", String(keyCaptureLane === lane));
+  });
+  if (keyCaptureLane === null) ui.keyStatus.textContent = "레인 1 꽹과리 · 레인 2 징 · 레인 3 장구 · 레인 4 북";
+  ui.toggleSymbols.setAttribute("aria-pressed", String(!!s.noteSymbols));
+  ui.toggleFx.setAttribute("aria-pressed", String(!!s.reduceFx));
+  syncFullscreenBtn();
+  syncKeyHints();
+  if (ui.resetAllBtn) { ui.resetAllBtn.dataset.armed = "0"; ui.resetAllBtn.textContent = "전체 기록 초기화"; }
+  renderRecordSummary();
   if (!(cal && cal.active)) resetCalUi();
+}
+
+function renderRecordSummary() {
+  if (!ui.recordSummary) return;
+  const diffShort = { easy: "쉬움", normal: "보통", hard: "어려움" };
+  let html = "";
+  for (const song of SONGS) {
+    const cellTexts = [];
+    const cells = DIFF_KEYS.map((d) => {
+      const r = songRecord(song, d);
+      const cls = r.cleared ? " cleared" : "";
+      const txt = r.cleared ? `${diffShort[d]} ${r.rank}★${r.stars}` : `${diffShort[d]} –`;
+      cellTexts.push(txt);
+      return `<span class="record-summary-cell${cls}">${txt}</span>`;
+    }).join(" ");
+    html += `<div class="record-summary-row" aria-label="${escapeHtml(song.title)}: ${cellTexts.join(", ")}"><strong>${escapeHtml(song.title)}</strong><span class="record-summary-cells">${cells}</span></div>`;
+  }
+  const cleared = SONGS.reduce((n, song) => n + DIFF_KEYS.filter((d) => songRecord(song, d).cleared).length, 0);
+  html += `<p class="record-summary-total">칭호 ${titleFor(totalStars()).name} · 해금 ${unlockedCount()}/${SONGS.length}곡 · 클리어 ${cleared}/${SONGS.length * DIFF_KEYS.length} · 별 ${totalStars()}/${maxStars()}</p>`;
+  ui.recordSummary.innerHTML = html;
+}
+
+let resetArmTimer = null;
+function disarmResetAll() {
+  if (!ui.resetAllBtn) return;
+  if (resetArmTimer) {
+    clearTimeout(resetArmTimer);
+    resetArmTimer = null;
+  }
+  ui.resetAllBtn.dataset.armed = "0";
+  ui.resetAllBtn.textContent = "전체 기록 초기화";
+}
+function handleResetAll() {
+  if (ui.resetAllBtn.dataset.armed !== "1") {
+    ui.resetAllBtn.dataset.armed = "1";
+    ui.resetAllBtn.textContent = "정말 모두 지울까요? 다시 누르세요";
+    ui.recordIoStatus.textContent = "기록·설정·커스텀 채보가 모두 지워집니다. 한 번 더 누르면 초기화돼요.";
+    if (resetArmTimer) clearTimeout(resetArmTimer);
+    resetArmTimer = setTimeout(() => disarmResetAll(), 4000);
+    return;
+  }
+  disarmResetAll();
+  save = defaultSave();
+  saveNow();
+  rebuildKeys();
+  applyVolumes();
+  updateTitleProgress();
+  syncKeyHints();
+  syncPadLabels();
+  renderSettings();
+  renderSelect();
+  ui.recordIoStatus.textContent = "모든 기록과 설정을 처음 상태로 되돌렸어요.";
+  ui.live.textContent = "모든 기록과 설정을 초기화했습니다.";
+}
+
+function syncFullscreenBtn() {
+  const on = !!document.fullscreenElement;
+  ui.fullscreenBtn.setAttribute("aria-pressed", String(on));
+  ui.fullscreenBtn.textContent = on ? "전체 화면 끄기" : "전체 화면";
 }
 
 function resetCalUi() {
@@ -1678,7 +2384,10 @@ function openSettings() {
   if (modal) return;
   modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.settingsBtn;
   modal = "settings";
+  keyCaptureLane = null;
   engine.ensure();
+  engine.stopPreview();
+  engine.stopMenu();
   renderSettings();
   syncOverlays();
   focusLater(ui.settingsCloseBtn, () => modal === "settings");
@@ -1688,8 +2397,31 @@ function openUpdates() {
   if (modal) return;
   modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.updatesBtn;
   modal = "updates";
+  engine.stopPreview();
+  engine.stopMenu();
   syncOverlays();
   focusLater(ui.updatesCloseBtn, () => modal === "updates");
+}
+
+function openTutorial(opts = {}) {
+  if (modal) return;
+  modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.helpBtn;
+  modal = "tutorial";
+  tutorialContinue = !!opts.firstRun;
+  engine.stopPreview();
+  engine.stopMenu();
+  ui.tutorialEyebrow.textContent = tutorialContinue ? "처음 오셨나요?" : "도움말";
+  ui.tutorialTitle.textContent = tutorialContinue ? "공연 준비 안내" : "도움말";
+  ui.tutorialCloseBtn.textContent = tutorialContinue ? "알겠어요, 곡 고르러 가기!" : "닫기";
+  syncKeyHints();
+  syncOverlays();
+  focusLater(ui.tutorialCloseBtn, () => modal === "tutorial");
+}
+
+function startFromTitle() {
+  engine.ensure();
+  if (!save.settings.tutorialSeen) openTutorial({ firstRun: true });
+  else showSelect();
 }
 
 function closeModal() {
@@ -1698,13 +2430,28 @@ function closeModal() {
     cal.active = false;
     resetCalUi();
   }
-  cal = null;
+  if (keyCaptureLane !== null) keyCaptureLane = null;
+  if (customRecState && customRecState.active) cancelCustomRecord();
+  if (modal === "learn" || modal === "custom") {
+    if (engine.isPreviewing()) engine.stopPreview();
+  }
   const was = modal;
+  const firstTutorial = was === "tutorial" && tutorialContinue;
   modal = null;
-  if (was === "settings" && scene === "select") engine.startMenu();
+  cal = null;
+  tutorialContinue = false;
+  if (firstTutorial) {
+    save.settings.tutorialSeen = true;
+    saveNow();
+  }
+  syncOverlays();
+  if (firstTutorial && scene === "title") {
+    showSelect();
+    return;
+  }
+  if (scene === "select") engine.startMenu();
   const back = modalReturn;
   modalReturn = null;
-  syncOverlays();
   if (back && typeof back.focus === "function") focusLater(back, () => !modal);
 }
 
@@ -1776,6 +2523,391 @@ function finishCalibration() {
 }
 
 // ---------------------------------------------------------------------------
+// 연습 모드 · 장단 배우기 · 커스텀 채보 · 기록 관리
+// ---------------------------------------------------------------------------
+function openPractice(songIdx, opts = {}) {
+  if (modal && modal !== "practice") return;
+  const idx = clamp(Number.isInteger(songIdx) ? songIdx : selectIndex, 0, SONGS.length - 1);
+  const song = SONGS[idx];
+  const difficulty = DIFFICULTIES[opts.difficulty] ? opts.difficulty : save.settings.uiDifficulty;
+  if (modal !== "practice") {
+    modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.practiceBtn;
+  }
+  modal = "practice";
+  practiceDraft = { songIdx: idx, difficulty };
+  engine.stopPreview();
+  engine.stopMenu();
+  ui.practiceSongDesc.textContent = `「${song.title}」 · ${DIFFICULTIES[difficulty].label} 난이도 · ${song.bars}마디 · ${song.bpm} BPM`;
+  ui.practiceStart.innerHTML = "";
+  ui.practiceEnd.innerHTML = "";
+  for (let b = 1; b <= song.bars; b++) {
+    const o1 = document.createElement("option");
+    o1.value = String(b);
+    o1.textContent = `${b}마디`;
+    const o2 = document.createElement("option");
+    o2.value = String(b);
+    o2.textContent = `${b}마디`;
+    ui.practiceStart.append(o1);
+    ui.practiceEnd.append(o2);
+  }
+  const sBar = clamp(Number(opts.startBar) || 1, 1, song.bars);
+  const eBar = clamp(Number(opts.endBar) || song.bars, sBar, song.bars);
+  ui.practiceStart.value = String(sBar);
+  ui.practiceEnd.value = String(eBar);
+  const rate = [0.6, 0.75, 0.9, 1].includes(Number(opts.rate)) ? Number(opts.rate) : 1;
+  ui.practiceRateBtns.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.rate) === rate)));
+  const hand = ["both", "left", "right"].includes(opts.oneHand) ? opts.oneHand : "both";
+  ui.practiceHandBtns.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hand === hand)));
+  ui.practiceMetro.checked = !!opts.metronomeOnly;
+  updatePracticeRangeChip();
+  syncOverlays();
+  focusLater(ui.practiceStartBtn, () => modal === "practice");
+}
+
+function updatePracticeRangeChip() {
+  if (!practiceDraft) return;
+  const song = SONGS[practiceDraft.songIdx];
+  const s = Number(ui.practiceStart.value);
+  const e = Number(ui.practiceEnd.value);
+  ui.practiceRangeChip.textContent = s === 1 && e === song.bars ? "전체" : `${s}~${e}마디`;
+}
+
+function startPracticeFromModal() {
+  if (!practiceDraft) return;
+  const song = SONGS[practiceDraft.songIdx];
+  const s = clamp(Number(ui.practiceStart.value) | 0, 1, song.bars);
+  const e = clamp(Number(ui.practiceEnd.value) | 0, s, song.bars);
+  const rateEl = ui.practiceRateBtns.querySelector('.seg-btn[aria-pressed="true"]');
+  const handEl = ui.practiceHandBtns.querySelector('.seg-btn[aria-pressed="true"]');
+  const rate = rateEl ? Number(rateEl.dataset.rate) : 1;
+  const oneHand = handEl ? handEl.dataset.hand : "both";
+  const metronomeOnly = ui.practiceMetro.checked;
+  startSong(song, { difficulty: practiceDraft.difficulty, practice: { startBar: s - 1, endBar: e, rate, oneHand, metronomeOnly } });
+}
+
+function renderLearn() {
+  ui.learnList.innerHTML = "";
+  for (const card of LEARN_CARDS) {
+    const row = document.createElement("div");
+    row.className = "learn-card";
+    row.innerHTML = `<div class="learn-card-info"><strong>${card.name}</strong><span>${card.desc}</span></div>
+      <button class="mini-btn" type="button" data-groove="${card.key}" data-bpm="${card.bpm}" aria-pressed="false">소리 듣기</button>`;
+    ui.learnList.append(row);
+  }
+  syncLearnButtons();
+}
+
+function syncLearnButtons() {
+  const info = engine.previewInfo();
+  ui.learnList.querySelectorAll("button[data-groove]").forEach((b) => {
+    const on = engine.isPreviewing() && info.id === "groove-" + b.dataset.groove;
+    b.textContent = on ? "소리 끄기" : "소리 듣기";
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+
+function openLearn() {
+  if (modal) return;
+  modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.learnBtn;
+  modal = "learn";
+  engine.ensure();
+  engine.stopPreview();
+  engine.stopMenu();
+  renderLearn();
+  syncOverlays();
+  focusLater(ui.learnCloseBtn, () => modal === "learn");
+}
+
+const CUSTOM_DEFAULT_STATUS = "녹음 시작을 누르면 4번의 준비 박 뒤 8박 동안 두드릴 수 있어요. (D F J K 또는 아래 패드)";
+
+function openCustom() {
+  if (modal) return;
+  modalReturn = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : ui.customBtn;
+  modal = "custom";
+  engine.ensure();
+  engine.stopPreview();
+  engine.stopMenu();
+  cancelCustomRecord();
+  customDraftEvents = [];
+  ui.customSaveBtn.disabled = true;
+  ui.customStatus.classList.remove("ok");
+  ui.customStatus.textContent = CUSTOM_DEFAULT_STATUS;
+  ui.customIoStatus.textContent = "";
+  renderCustomList();
+  syncOverlays();
+  focusLater(ui.customCloseBtn, () => modal === "custom");
+}
+
+function setCustomInputsDisabled(disabled) {
+  ui.customName.disabled = disabled;
+  ui.customBpm.disabled = disabled;
+  ui.customGroove.disabled = disabled;
+}
+
+function cancelCustomRecord() {
+  if (customRecState) customRecState.active = false;
+  customRecState = null;
+  ui.customPads.hidden = true;
+  ui.customRecordBtn.disabled = false;
+  ui.customRecordBtn.textContent = "녹음 시작 (메트로놈 8박)";
+  setCustomInputsDisabled(false);
+}
+
+function startCustomRecord() {
+  if (!engine.ensure()) return;
+  cancelCustomRecord();
+  engine.stopPreview();
+  engine.stopMenu();
+  const bpm = CUSTOM_BPMS.includes(Number(ui.customBpm.value)) ? Number(ui.customBpm.value) : 96;
+  const groove = GROOVE_LABELS[ui.customGroove.value] ? ui.customGroove.value : "gutgeori";
+  const beat = 60 / bpm;
+  const now = engine.contextTime();
+  const countStart = now + 0.5;
+  for (let k = 0; k < 4; k++) engine.clickAt(countStart + k * beat, k === 0, 0.085);
+  const firstBeat = countStart + 4 * beat;
+  for (let k = 0; k < 8; k++) engine.clickAt(firstBeat + k * beat, k === 0 || k === 4, 0.08);
+  customRecState = {
+    active: true,
+    beat,
+    countStart,
+    firstBeat,
+    endAt: firstBeat + 8 * beat + 0.25,
+    events: [],
+    startedPerf: performance.now(),
+    bpm,
+    groove,
+    lastText: "",
+    startedText: false,
+  };
+  customDraftEvents = [];
+  ui.customPads.hidden = false;
+  ui.customRecordBtn.disabled = true;
+  ui.customRecordBtn.textContent = "녹음 중…";
+  ui.customSaveBtn.disabled = true;
+  ui.customStatus.classList.remove("ok");
+  ui.customStatus.textContent = "준비! 4번의 박 뒤에 시작해요.";
+  setCustomInputsDisabled(true);
+}
+
+function customTap(lane, perfMs) {
+  const st = customRecState;
+  if (!st || !st.active) return;
+  const heard = engine.perfToHeardAc(perfMs);
+  if (heard < st.firstBeat - 0.14) return;
+  const beatPos = (heard - st.firstBeat) / st.beat;
+  if (beatPos > 8.35) return;
+  const slot = clamp(Math.round(beatPos * 4), 0, 31);
+  if (st.events.some((e) => e[0] === slot && e[1] === lane)) return;
+  st.events.push([slot, lane]);
+  st.events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  engine.playHit(lane, 0.9);
+  const pad = ui.customPads.querySelector(`.pad-btn[data-lane="${lane}"]`);
+  if (pad) {
+    pad.classList.add("hit");
+    setTimeout(() => pad.classList.remove("hit"), 110);
+  }
+  st.startedText = true;
+  ui.customStatus.textContent = `녹음 중! 기록 ${st.events.length}개 · 남은 박 ${Math.max(0, Math.ceil((st.firstBeat + 8 * st.beat - heard) / st.beat))}`;
+}
+
+function updateCustomRecord() {
+  const st = customRecState;
+  if (!st || !st.active) return;
+  const heard = engine.perfToHeardAc(performance.now());
+  if (heard > st.endAt || performance.now() - st.startedPerf > 20000) {
+    finishCustomRecord();
+    return;
+  }
+  let txt = null;
+  let key = "";
+  if (heard < st.countStart) {
+    key = "count";
+    txt = "준비! 곧 시작해요.";
+  } else if (heard < st.firstBeat) {
+    const remain = Math.max(1, Math.ceil((st.firstBeat - heard) / st.beat));
+    key = "in" + remain;
+    txt = `준비! ${remain}번의 박 뒤에 시작해요.`;
+  } else if (!st.startedText) {
+    key = "go";
+    txt = "녹음 중! D F J K 또는 패드를 두드려요.";
+  }
+  if (txt && key !== st.lastText) {
+    st.lastText = key;
+    ui.customStatus.textContent = txt;
+  }
+}
+
+function finishCustomRecord() {
+  const st = customRecState;
+  if (!st || !st.active) return;
+  st.active = false;
+  customDraftEvents = st.events.slice();
+  ui.customPads.hidden = true;
+  ui.customRecordBtn.disabled = false;
+  ui.customRecordBtn.textContent = "다시 녹음";
+  ui.customSaveBtn.disabled = customDraftEvents.length === 0;
+  setCustomInputsDisabled(false);
+  ui.customStatus.classList.remove("ok");
+  if (customDraftEvents.length) {
+    ui.customStatus.classList.add("ok");
+    ui.customStatus.textContent = `${customDraftEvents.length}개 노트가 기록되었어요. '내 채보 저장하고 공연하기'를 눌러요!`;
+  } else {
+    ui.customStatus.textContent = "기록된 노트가 없어요. 다시 녹음해 주세요.";
+  }
+}
+
+function buildCustomSong(chart) {
+  const bars = 8;
+  const tokenBars = [];
+  for (let b = 0; b < bars; b++) {
+    const src = b % 2;
+    const lanesAt = Array.from({ length: 16 }, () => []);
+    for (const [slot, lane] of chart.events) {
+      const s = mod(slot, 32);
+      if (Math.floor(s / 16) === src) lanesAt[s % 16].push(lane);
+    }
+    tokenBars.push(lanesAt.map((arr) => (arr.length ? [...new Set(arr)].sort().join("") : ".")).join(" "));
+  }
+  const melody = [
+    [],
+    [[0, 1, "D5"], [1, 0.5, "E5"], [1.5, 0.5, "G5"], [2, 1, "A5"], [3, 1, "G5"]],
+    [],
+    [[0, 1, "G5"], [1, 0.5, "E5"], [1.5, 0.5, "D5"], [2, 1.5, "E5"]],
+    [],
+    [[0, 1, "E5"], [1, 0.5, "G5"], [1.5, 0.5, "A5"], [2, 1, "B5"], [3, 1, "A5"]],
+    [],
+    [[0, 1, "G5"], [1, 0.5, "A5"], [1.5, 0.5, "G5"], [2, 2, "D5"]],
+  ];
+  return {
+    id: chart.id,
+    title: chart.title,
+    jangdan: `나만의 채보 · ${GROOVE_LABELS[chart.groove]}`,
+    bpm: chart.bpm,
+    difficulty: 0,
+    difficultyLabel: "커스텀",
+    desc: "내가 만든 채보",
+    bars,
+    chords: ["G", "E", "A", "D", "G", "E", "A", "D"],
+    grooves: Array(bars).fill(chart.groove),
+    melody,
+    chart: tokenBars,
+    custom: true,
+    groove: chart.groove,
+  };
+}
+
+function saveCustomDraft() {
+  if (!customDraftEvents.length) return;
+  const title = (ui.customName.value || "").trim().slice(0, 18) || "내 장단";
+  const bpm = CUSTOM_BPMS.includes(Number(ui.customBpm.value)) ? Number(ui.customBpm.value) : 96;
+  const groove = GROOVE_LABELS[ui.customGroove.value] ? ui.customGroove.value : "gutgeori";
+  const chart = normalizeCustomChart({
+    id: "custom-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    title,
+    bpm,
+    groove,
+    events: customDraftEvents.slice(),
+    createdAt: Date.now(),
+  });
+  save.customCharts = [chart, ...(save.customCharts || [])].slice(0, 12);
+  saveNow();
+  ui.live.textContent = `커스텀 채보 「${chart.title}」을 저장하고 공연을 시작합니다.`;
+  startSong(buildCustomSong(chart), { custom: true });
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+function renderCustomList() {
+  const charts = save.customCharts || [];
+  ui.customCount.textContent = `${charts.length}개`;
+  ui.customList.innerHTML = "";
+  if (!charts.length) {
+    ui.customList.innerHTML = '<p class="custom-empty">아직 저장한 채보가 없어요. 첫 채보를 만들어 보세요!</p>';
+    return;
+  }
+  for (const chart of charts) {
+    const item = document.createElement("div");
+    item.className = "custom-item";
+    item.innerHTML = `<div class="custom-item-info"><strong>${escapeHtml(chart.title)}</strong><span>${chart.bpm} BPM · ${GROOVE_LABELS[chart.groove]} · 노트 ${chart.events.length}개</span></div>
+      <button class="mini-btn" type="button" data-act="play" data-id="${escapeHtml(chart.id)}">공연</button>
+      <button class="mini-btn" type="button" data-act="del" data-id="${escapeHtml(chart.id)}">삭제</button>`;
+    ui.customList.append(item);
+  }
+}
+
+function importCustomChartsFromText(text) {
+  try {
+    const data = JSON.parse(text);
+    const list = Array.isArray(data) ? data : data && Array.isArray(data.charts) ? data.charts : null;
+    if (!list) return { ok: false, added: 0 };
+    let added = 0;
+    const existingIds = new Set((save.customCharts || []).map((c) => c.id));
+    for (const raw of list) {
+      if (!isValidCustomChart(raw)) continue;
+      const c = normalizeCustomChart(raw);
+      if (existingIds.has(c.id)) c.id = c.id + "-" + Date.now().toString(36) + Math.floor(Math.random() * 99);
+      existingIds.add(c.id);
+      save.customCharts = [c, ...(save.customCharts || [])].slice(0, 12);
+      added++;
+      if (added >= 12) break;
+    }
+    if (added > 0) saveNow();
+    return { ok: added > 0, added };
+  } catch {
+    return { ok: false, added: 0 };
+  }
+}
+
+function buildRecordsCsv() {
+  const lines = ["곡,난이도,랭크,정확도(%),점수,최고콤보,별,클리어,풀콤보,도전횟수"];
+  for (const song of SONGS) {
+    for (const d of DIFF_KEYS) {
+      const r = songRecord(song, d);
+      lines.push(
+        [
+          song.title,
+          DIFFICULTIES[d].label,
+          r.cleared ? r.rank : "-",
+          r.accuracy.toFixed(1),
+          r.score,
+          r.maxCombo,
+          r.stars,
+          r.cleared ? "Y" : "N",
+          r.fullCombo ? "Y" : "N",
+          r.plays,
+        ].join(",")
+      );
+    }
+  }
+  lines.push("");
+  lines.push(`칭호,${titleFor(totalStars()).name}`);
+  lines.push(`모은 별,${totalStars()}/${maxStars()}`);
+  return lines.join("\r\n");
+}
+
+function buildBackupJson() {
+  return JSON.stringify({ app: "dalbit-pungmul", version: 2, exportedAt: new Date().toISOString(), save }, null, 2);
+}
+
+function importBackupFromText(text) {
+  try {
+    const data = JSON.parse(text);
+    const rawSave = data && data.save ? data.save : data;
+    if (!rawSave || typeof rawSave !== "object" || (!rawSave.songs && !rawSave.settings)) return false;
+    save = sanitizeSave(rawSave);
+    saveNow();
+    rebuildKeys();
+    applyVolumes();
+    updateTitleProgress();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Render & main loop
 // ---------------------------------------------------------------------------
 function render() {
@@ -1795,6 +2927,8 @@ function frame(nowMs) {
   last = nowMs;
   if (scene !== "paused") t += dt;
   if (scene === "playing") updatePlaying(dt);
+
+  if (modal === "custom") updateCustomRecord();
 
   // 판정 보정 테스트 종료 확인
   if (cal && cal.active) {
@@ -1834,8 +2968,115 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 // ---------------------------------------------------------------------------
 // 입력 — 키보드
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 뒤로가기(history) 가드 — 모바일 뒤로가기: 모달 닫기 → 일시정지 → 곡 선택 → 타이틀
+// ---------------------------------------------------------------------------
+function pushGuard() {
+  if (guardPushed) return;
+  try {
+    history.pushState({ dalbit: "guard" }, "");
+    guardPushed = true;
+  } catch {
+    /* history를 쓸 수 없어도 게임은 동작 */
+  }
+}
+function dropGuard() {
+  if (!guardPushed) return;
+  guardPushed = false;
+  try {
+    history.back();
+  } catch {
+    /* ignore */
+  }
+}
+window.addEventListener("popstate", () => {
+  if (!guardPushed) return;
+  guardPushed = false;
+  if (modal) closeModal();
+  else if (scene === "playing") pauseGame();
+  else if (scene === "paused") pauseToSelect();
+  else if (scene === "results" || scene === "select") goHome();
+  if (scene !== "title" || modal) pushGuard();
+  else ui.live.textContent = "처음 화면으로 돌아왔어요.";
+});
+
+function syncPadLabels() {
+  if (!ui.customPads) return;
+  ui.customPads.querySelectorAll(".pad-btn").forEach((b) => {
+    const lane = Number(b.dataset.lane);
+    b.innerHTML = `${LANE_COLORS[lane].name}<br>${escapeHtml(keyLabels[lane])}`;
+  });
+}
+
+function dateStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else if (document.documentElement.webkitRequestFullscreen) {
+      document.documentElement.webkitRequestFullscreen();
+    }
+  } catch {
+    /* 지원하지 않는 환경 */
+  }
+  syncFullscreenBtn();
+}
+
+function bindVolumeSlider(input, valEl, key) {
+  input.addEventListener("input", () => {
+    const v = clamp(Math.round(Number(input.value) / 5) * 5, 0, 100);
+    save.settings.volumes[key] = v;
+    if (valEl) valEl.textContent = `${v}%`;
+    applyVolumes();
+    saveNow();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 입력 — 키보드
+// ---------------------------------------------------------------------------
 window.addEventListener("keydown", (e) => {
   const c = e.code;
+
+  // 설정: 레인 키 다시 지정
+  if (modal === "settings" && keyCaptureLane !== null) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (c === "Escape") {
+      keyCaptureLane = null;
+      renderSettings();
+      ui.keyStatus.textContent = "키 변경을 취소했어요.";
+      return;
+    }
+    const lane = keyCaptureLane;
+    if (RESERVED_CODES.has(c) || !/^[A-Za-z0-9]+$/.test(c)) {
+      ui.keyStatus.textContent = "이 키는 쓸 수 없어요. 문자·숫자 키를 눌러 주세요.";
+      return;
+    }
+    const dupLane = save.settings.keys.findIndex((k, i) => i !== lane && k === c);
+    if (dupLane >= 0) {
+      ui.keyStatus.textContent = `이미 ${dupLane + 1}번 레인(${LANE_COLORS[dupLane].name})에서 쓰는 키예요.`;
+      return;
+    }
+    save.settings.keys[lane] = c;
+    save.settings.keys = sanitizeKeys(save.settings.keys);
+    rebuildKeys();
+    saveNow();
+    keyCaptureLane = null;
+    syncKeyHints();
+    syncPadLabels();
+    renderSettings();
+    ui.keyStatus.textContent = `레인 ${lane + 1} (${LANE_COLORS[lane].name}) 키를 ${keyLabels[lane]}(으)로 바꿨어요.`;
+    ui.live.textContent = `레인 ${lane + 1} ${LANE_COLORS[lane].name} 키가 ${keyLabels[lane]}(으)로 바뀌었습니다.`;
+    return;
+  }
 
   // 설정 모달: 보정 중에는 Space/Enter로 두드리기
   if (modal === "settings" && cal && cal.active) {
@@ -1850,6 +3091,21 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+
+  // 커스텀 채보 녹음 중 레인 키 입력
+  if (modal === "custom" && customRecState && customRecState.active && c !== "Escape") {
+    const lane = keyLanes[c];
+    if (lane !== undefined) {
+      e.preventDefault();
+      if (!e.repeat) customTap(lane, eventPerf(e));
+      return;
+    }
+    if (c === "Space" || c === "Enter" || c === "NumpadEnter") {
+      e.preventDefault();
+      return;
+    }
+  }
+
   if (modal) {
     if (c === "Escape" && !e.repeat) {
       e.preventDefault();
@@ -1868,7 +3124,7 @@ window.addEventListener("keydown", (e) => {
     if (confirm) {
       if (isSecondaryFocused(ui.startBtn)) return;
       e.preventDefault();
-      if (!e.repeat) showSelect();
+      if (!e.repeat) startFromTitle();
     }
     return;
   }
@@ -1899,7 +3155,7 @@ window.addEventListener("keydown", (e) => {
       pauseGame();
       return;
     }
-    const lane = KEY_LANES[c];
+    const lane = keyLanes[c];
     if (lane !== undefined) {
       e.preventDefault();
       if (!e.repeat) {
@@ -1933,11 +3189,11 @@ window.addEventListener("keydown", (e) => {
     }
     if (c === "KeyR" && !e.repeat) {
       e.preventDefault();
-      if (performance.now() - resultAt > 350 && play) startSong(play.song);
+      if (performance.now() - resultAt > 350 && play) replayCurrent();
       return;
     }
     if (c === "Escape" && !e.repeat) {
-      const idx = play ? play.idx : -1;
+      const idx = play && play.idx >= 0 ? play.idx : -1;
       e.preventDefault();
       showSelect(idx);
     }
@@ -1946,7 +3202,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
-  const lane = KEY_LANES[e.code];
+  const lane = keyLanes[e.code];
   if (lane === undefined) return;
   if (play) play.keyHeld[lane] = false;
   releaseSource("k" + lane, eventPerf(e));
@@ -1965,15 +3221,50 @@ window.addEventListener("blur", () => {
 // ---------------------------------------------------------------------------
 // 버튼 이벤트
 // ---------------------------------------------------------------------------
-ui.startBtn.addEventListener("click", () => {
-  engine.ensure();
-  showSelect();
-});
+ui.startBtn.addEventListener("click", () => startFromTitle());
 ui.settingsBtn.addEventListener("click", () => openSettings());
+ui.helpBtn.addEventListener("click", () => openTutorial());
+ui.learnBtn.addEventListener("click", () => openLearn());
+ui.customBtn.addEventListener("click", () => openCustom());
 ui.updatesBtn.addEventListener("click", () => openUpdates());
 ui.updatesCloseBtn.addEventListener("click", () => closeModal());
 ui.updatesScreen.addEventListener("pointerdown", (e) => {
   if (e.target === ui.updatesScreen) closeModal();
+});
+
+ui.diffBtns.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-diff]");
+  if (!btn) return;
+  const d = btn.dataset.diff;
+  if (!DIFFICULTIES[d] || save.settings.uiDifficulty === d) return;
+  save.settings.uiDifficulty = d;
+  saveNow();
+  renderSelect();
+  ui.live.textContent = `난이도가 ${DIFFICULTIES[d].label}(으)로 바뀌었습니다. ${SONGS[selectIndex].title} ${DIFFICULTIES[d].label} 난이도.`;
+});
+ui.sortBtn.addEventListener("click", () => {
+  selectSort = selectSort === "recent" ? "difficulty" : "recent";
+  renderSelect();
+  ui.live.textContent = selectSort === "recent" ? "최근에 한 곡부터 정렬합니다." : "난도순으로 정렬합니다.";
+});
+ui.weeklyChip.addEventListener("click", () => {
+  const w = weeklyChallenge();
+  save.settings.uiDifficulty = w.difficulty;
+  saveNow();
+  if (isUnlocked(w.songIdx)) selectIndex = w.songIdx;
+  renderSelect();
+  ui.live.textContent = isUnlocked(w.songIdx)
+    ? `이번 주 챌린지 곡 「${w.song.title}」 ${DIFFICULTIES[w.difficulty].label} 난이도를 선택했습니다.`
+    : `이번 주 챌린지 곡 「${w.song.title}」은 아직 잠겨 있어요. 이전 곡을 먼저 클리어해 주세요.`;
+});
+ui.previewBtn.addEventListener("click", () => togglePreviewSelected());
+ui.practiceBtn.addEventListener("click", () => openPractice(selectIndex));
+ui.coopBtn.addEventListener("click", () => {
+  selectCoop = !selectCoop;
+  renderSelect();
+  ui.live.textContent = selectCoop
+    ? "2인 협동 모드를 켰어요. 왼손은 꽹과리·징, 오른손은 장구·북을 맡아요."
+    : "2인 협동 모드를 껐어요.";
 });
 ui.selectStartBtn.addEventListener("click", () => startSelectedSong());
 ui.selectSettingsBtn.addEventListener("click", () => openSettings());
@@ -1985,6 +3276,38 @@ ui.selectList.addEventListener("click", (e) => {
   if (idx === selectIndex) startSelectedSong();
   else selectSong(idx);
 });
+
+ui.resumeBtn.addEventListener("click", () => resumeGame());
+ui.restartPauseBtn.addEventListener("click", () => replayCurrent());
+ui.selectPauseBtn.addEventListener("click", () => pauseToSelect());
+ui.quitPauseBtn.addEventListener("click", () => goHome());
+ui.primaryBtn.addEventListener("click", () => {
+  if (results.mode === "next" && !results.nextSong) return;
+  primaryAction();
+});
+ui.retryBtn.addEventListener("click", () => {
+  if (play) replayCurrent();
+});
+ui.selectResultsBtn.addEventListener("click", () => {
+  const idx = play && play.idx >= 0 ? play.idx : -1;
+  showSelect(idx);
+});
+ui.homeResultsBtn.addEventListener("click", () => goHome());
+ui.pauseBtn.addEventListener("click", () => pauseGame());
+ui.muteBtn.addEventListener("click", () => toggleMute());
+ui.applyOffsetBtn.addEventListener("click", () => {
+  const v = Number(ui.applyOffsetBtn.dataset.offset);
+  if (!Number.isFinite(v)) return;
+  setOffset(v);
+  ui.applyOffsetBtn.hidden = true;
+  ui.timingText.insertAdjacentHTML("beforeend", ` <b>${formatOffset(v)}</b> 보정을 적용했어요!`);
+  ui.live.textContent = `판정 보정을 ${formatOffset(v)}로 적용했습니다.`;
+});
+ui.practiceWeakBtn.addEventListener("click", () => {
+  if (!play || !results.weak) return;
+  openPractice(play.idx, { difficulty: play.difficulty, startBar: results.weak.start + 1, endBar: results.weak.end + 1 });
+});
+
 ui.settingsCloseBtn.addEventListener("click", () => closeModal());
 ui.settingsScreen.addEventListener("pointerdown", (e) => {
   if (e.target === ui.settingsScreen) closeModal();
@@ -2014,35 +3337,202 @@ ui.offsetReset.addEventListener("click", () => {
   ui.calStatus.classList.remove("ok");
   ui.calStatus.textContent = "판정 보정을 0ms로 되돌렸어요.";
 });
-ui.resumeBtn.addEventListener("click", () => resumeGame());
-ui.restartPauseBtn.addEventListener("click", () => {
-  const s = play && play.song;
-  if (s) startSong(s);
+bindVolumeSlider(ui.volMaster, ui.volMasterVal, "master");
+bindVolumeSlider(ui.volMusic, ui.volMusicVal, "music");
+bindVolumeSlider(ui.volSfx, ui.volSfxVal, "sfx");
+
+ui.keyBtns.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-lane]");
+  if (!btn) return;
+  const lane = Number(btn.dataset.lane);
+  if (!(lane >= 0 && lane < 4)) return;
+  if (keyCaptureLane === lane) {
+    keyCaptureLane = null;
+    renderSettings();
+    ui.keyStatus.textContent = "키 변경을 취소했어요.";
+    return;
+  }
+  keyCaptureLane = lane;
+  renderSettings();
+  ui.keyStatus.textContent = `레인 ${lane + 1} (${LANE_COLORS[lane].name})에 쓸 새 키를 누르세요. (Esc로 취소)`;
+  focusLater(ui.keyBtns.querySelector(`button[data-lane="${lane}"]`), () => modal === "settings" && keyCaptureLane === lane);
 });
-ui.selectPauseBtn.addEventListener("click", () => {
-  const idx = play ? play.idx : -1;
-  engine.resumeAudio();
-  engine.endSong();
-  showSelect(idx);
+ui.toggleSymbols.addEventListener("click", () => {
+  save.settings.noteSymbols = !save.settings.noteSymbols;
+  saveNow();
+  renderSettings();
+  ui.live.textContent = save.settings.noteSymbols ? "색 구분 기호를 켰어요. 노트에 ✦ ● ▲ ■ 도형이 함께 보입니다." : "색 구분 기호를 껐어요.";
 });
-ui.quitPauseBtn.addEventListener("click", () => goHome());
-ui.primaryBtn.addEventListener("click", () => primaryAction());
-ui.retryBtn.addEventListener("click", () => {
-  if (play) startSong(play.song);
+ui.toggleFx.addEventListener("click", () => {
+  save.settings.reduceFx = !save.settings.reduceFx;
+  saveNow();
+  renderSettings();
+  ui.live.textContent = save.settings.reduceFx ? "연출 줄이기를 켰어요. 상모 리본 회전과 배경 반짝임을 줄입니다." : "연출 줄이기를 껐어요.";
 });
-ui.selectResultsBtn.addEventListener("click", () => {
-  const idx = play ? play.idx : -1;
-  showSelect(idx);
+ui.fullscreenBtn.addEventListener("click", () => toggleFullscreen());
+document.addEventListener("fullscreenchange", () => syncFullscreenBtn());
+
+ui.exportCsvBtn.addEventListener("click", () => {
+  const ok = downloadTextFile(`dalbit-pungmul-records-${dateStamp()}.csv`, "\uFEFF" + buildRecordsCsv(), "text/csv;charset=utf-8");
+  ui.recordIoStatus.textContent = ok ? "기록 CSV 파일을 내보냈어요. (다운로드 폴더 확인)" : "파일을 만들 수 없어요.";
 });
-ui.homeResultsBtn.addEventListener("click", () => goHome());
-ui.pauseBtn.addEventListener("click", () => pauseGame());
-ui.muteBtn.addEventListener("click", () => toggleMute());
+ui.exportJsonBtn.addEventListener("click", () => {
+  const ok = downloadTextFile(`dalbit-pungmul-backup-${dateStamp()}.json`, buildBackupJson(), "application/json");
+  ui.recordIoStatus.textContent = ok ? "백업 JSON 파일을 내보냈어요. 새 기기에서 'JSON 복원'으로 불러올 수 있어요." : "파일을 만들 수 없어요.";
+});
+ui.importJsonFile.addEventListener("change", async () => {
+  const f = ui.importJsonFile.files && ui.importJsonFile.files[0];
+  if (!f) return;
+  try {
+    const text = await f.text();
+    const ok = importBackupFromText(text);
+    if (ok) {
+      renderSettings();
+      renderSelect();
+      ui.recordIoStatus.textContent = "백업을 복원했어요. 기록·설정·커스텀 채보가 되살아났습니다.";
+      ui.live.textContent = "백업을 복원했습니다.";
+    } else {
+      ui.recordIoStatus.textContent = "복원하지 못했어요. 달빛 풍물단 백업 JSON 파일인지 확인해 주세요.";
+    }
+  } catch {
+    ui.recordIoStatus.textContent = "파일을 읽지 못했어요.";
+  } finally {
+    ui.importJsonFile.value = "";
+  }
+});
+
+ui.resetAllBtn.addEventListener("click", () => handleResetAll());
+ui.resetAllBtn.addEventListener("blur", () => {
+  if (ui.resetAllBtn.dataset.armed === "1") disarmResetAll();
+});
+
+ui.tutorialCloseBtn.addEventListener("click", () => closeModal());
+ui.tutorialScreen.addEventListener("pointerdown", (e) => {
+  if (e.target === ui.tutorialScreen) closeModal();
+});
+
+ui.practiceStart.addEventListener("change", () => {
+  if (Number(ui.practiceStart.value) > Number(ui.practiceEnd.value)) ui.practiceEnd.value = ui.practiceStart.value;
+  updatePracticeRangeChip();
+});
+ui.practiceEnd.addEventListener("change", () => {
+  if (Number(ui.practiceEnd.value) < Number(ui.practiceStart.value)) ui.practiceStart.value = ui.practiceEnd.value;
+  updatePracticeRangeChip();
+});
+ui.practiceRateBtns.addEventListener("click", (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn) return;
+  ui.practiceRateBtns.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  ui.live.textContent = `연습 속도 ${btn.dataset.rate}배.`;
+});
+ui.practiceHandBtns.addEventListener("click", (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn) return;
+  ui.practiceHandBtns.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  ui.live.textContent = btn.dataset.hand === "both" ? "양손 연습." : btn.dataset.hand === "left" ? "왼손만 연습합니다. 꽹과리·징 레인만 나와요." : "오른손만 연습합니다. 장구·북 레인만 나와요.";
+});
+ui.practiceStartBtn.addEventListener("click", () => startPracticeFromModal());
+ui.practiceCloseBtn.addEventListener("click", () => closeModal());
+ui.practiceScreen.addEventListener("pointerdown", (e) => {
+  if (e.target === ui.practiceScreen) closeModal();
+});
+
+ui.learnList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-groove]");
+  if (!btn) return;
+  const g = btn.dataset.groove;
+  const info = engine.previewInfo();
+  if (engine.isPreviewing() && info.id === "groove-" + g) {
+    engine.stopPreview();
+    syncLearnButtons();
+    ui.live.textContent = "장단 듣기를 멈췄어요.";
+    return;
+  }
+  engine.ensure();
+  engine.playGroovePreview(g, Number(btn.dataset.bpm) || 96, {
+    onEnd: () => {
+      syncLearnButtons();
+    },
+  });
+  syncLearnButtons();
+  const card = btn.closest(".learn-card");
+  const name = card ? card.querySelector("strong").textContent : "장단";
+  ui.live.textContent = `${name} 장단을 들려 드려요.`;
+});
+ui.learnCloseBtn.addEventListener("click", () => closeModal());
+ui.learnScreen.addEventListener("pointerdown", (e) => {
+  if (e.target === ui.learnScreen) closeModal();
+});
+
+ui.customRecordBtn.addEventListener("click", () => {
+  engine.ensure();
+  startCustomRecord();
+});
+ui.customPads.addEventListener("pointerdown", (e) => {
+  const pad = e.target.closest(".pad-btn");
+  if (!pad) return;
+  e.preventDefault();
+  customTap(Number(pad.dataset.lane), eventPerf(e));
+});
+ui.customSaveBtn.addEventListener("click", () => saveCustomDraft());
+ui.customCloseBtn.addEventListener("click", () => closeModal());
+ui.customScreen.addEventListener("pointerdown", (e) => {
+  if (e.target === ui.customScreen) closeModal();
+});
+ui.customList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const chart = (save.customCharts || []).find((c) => c.id === id);
+  if (!chart) return;
+  if (btn.dataset.act === "play") {
+    startSong(buildCustomSong(chart), { custom: true });
+  } else if (btn.dataset.act === "del") {
+    save.customCharts = (save.customCharts || []).filter((c) => c.id !== id);
+    saveNow();
+    renderCustomList();
+    ui.customIoStatus.textContent = `「${chart.title}」을 삭제했어요.`;
+    ui.live.textContent = `커스텀 채보 「${chart.title}」을 삭제했어요.`;
+  }
+});
+ui.customExportBtn.addEventListener("click", () => {
+  const charts = save.customCharts || [];
+  const payload = JSON.stringify({ app: "dalbit-pungmul", type: "custom-charts", version: 1, exportedAt: new Date().toISOString(), charts }, null, 2);
+  const ok = downloadTextFile(`dalbit-pungmul-custom-charts-${dateStamp()}.json`, payload, "application/json");
+  ui.customIoStatus.textContent = ok ? `커스텀 채보 ${charts.length}개를 JSON 파일로 내보냈어요.` : "파일을 만들 수 없어요.";
+});
+ui.customImportFile.addEventListener("change", async () => {
+  const f = ui.customImportFile.files && ui.customImportFile.files[0];
+  if (!f) return;
+  try {
+    const text = await f.text();
+    const res = importCustomChartsFromText(text);
+    if (res.ok) {
+      renderCustomList();
+      ui.customIoStatus.textContent = `커스텀 채보 ${res.added}개를 불러왔어요.`;
+      ui.live.textContent = `커스텀 채보 ${res.added}개를 불러왔습니다.`;
+    } else {
+      ui.customIoStatus.textContent = "불러오지 못했어요. 내보낸 커스텀 채보 JSON 파일인지 확인해 주세요.";
+    }
+  } catch {
+    ui.customIoStatus.textContent = "파일을 읽지 못했어요.";
+  } finally {
+    ui.customImportFile.value = "";
+  }
+});
 
 window.addEventListener("resize", resize);
 if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && scene === "playing") pauseGame();
 });
+
+// PWA: 오프라인에서도 실행할 수 있도록 서비스 워커 등록
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
 
 // ---------------------------------------------------------------------------
 // 테스트 훅 & 디버그
@@ -2053,6 +3543,10 @@ window.__OHMYGAME_PLAYTEST__ = () => {
     scene,
     modal,
     song: P ? P.song.id : null,
+    difficulty: P ? P.difficulty : null,
+    practice: P && P.practice ? { ...P.practice } : null,
+    custom: P ? !!P.custom : false,
+    coop: P ? !!P.coop : false,
     now: P ? Math.round((P.now || 0) * 100) / 100 : 0,
     score: P ? P.score : 0,
     combo: P ? P.combo : 0,
@@ -2067,16 +3561,53 @@ window.__OHMYGAME_PLAYTEST__ = () => {
     approach: P ? P.approach : 0,
     offsetMs: save.settings.offsetMs,
     speed: save.settings.speed,
+    uiDifficulty: save.settings.uiDifficulty,
+    keys: save.settings.keys.slice(),
+    keyLabels: keyLabels.slice(),
+    volumes: { ...save.settings.volumes },
+    noteSymbols: !!save.settings.noteSymbols,
+    reduceFx: !!save.settings.reduceFx,
+    tutorialSeen: !!save.settings.tutorialSeen,
     selectIndex,
     selectId: SONGS[selectIndex] ? SONGS[selectIndex].id : null,
+    sort: selectSort,
+    coopSelected: selectCoop,
+    previewOn: engine.isPreviewing(),
+    previewId: engine.previewInfo().id,
     resultsMode: results.mode,
     resultsNext: results.nextSong ? results.nextSong.id : null,
+    resultsPractice: !!results.practice,
+    resultsCustom: !!results.custom,
     primaryLabel: ui.primaryLabel.textContent,
     primarySub: ui.primarySub.hidden ? "" : ui.primarySub.textContent,
     retryHidden: ui.retryBtn.hidden,
     retryLabel: ui.retryBtn.textContent,
+    rank: ui.rankBadge.textContent,
+    finalAccuracy: ui.finalAccuracy.textContent,
+    finalBest: ui.finalBest.textContent,
+    resultsMeta: ui.resultsMeta.textContent,
+    badges: { record: !ui.recordBadge.hidden, perfect: !ui.perfectBadge.hidden, allPerfect: !ui.allPerfectBadge.hidden },
+    timing: {
+      hidden: ui.timingBox.hidden,
+      text: ui.timingText.textContent,
+      applyHidden: ui.applyOffsetBtn.hidden,
+      applyOffset: !ui.applyOffsetBtn.hidden && ui.applyOffsetBtn.dataset.offset ? Number(ui.applyOffsetBtn.dataset.offset) : null,
+    },
+    weak: {
+      hidden: ui.weakBox.hidden,
+      text: ui.weakText.textContent,
+      start: results.weak ? results.weak.start : null,
+      end: results.weak ? results.weak.end : null,
+    },
+    unlockNote: ui.unlockNote.hidden ? "" : ui.unlockNote.textContent,
+    customCharts: (save.customCharts || []).length,
+    customDraft: customRecState && customRecState.active ? customRecState.events.length : customDraftEvents.length,
+    recording: !!(customRecState && customRecState.active),
+    titleRank: ui.titleRankTitle.textContent,
+    titleCollected: ui.titleCollected.textContent,
     stars: totalStars(),
     unlocked: unlockedCount(),
+    guardPushed,
     audio: engine.debugState(),
     calActive: !!(cal && cal.active),
     width: W,
@@ -2087,40 +3618,100 @@ window.__OHMYGAME_PLAYTEST__ = () => {
 
 if (new URLSearchParams(location.search).has("debug")) {
   window.__DALBIT_DEBUG__ = {
-    start: (idx = 0) => {
+    start: (idx = 0, opts = {}) => {
       selectIndex = clamp(idx | 0, 0, SONGS.length - 1);
-      startSelectedSong();
+      const diff = DIFFICULTIES[opts.difficulty] ? opts.difficulty : save.settings.uiDifficulty;
+      if (!opts.practice) save.settings.uiDifficulty = diff;
+      startSong(SONGS[selectIndex], { difficulty: diff, coop: !!opts.coop, practice: opts.practice || null });
     },
     select: (idx) => showSelect(idx),
     home: () => goHome(),
     pause: () => pauseGame(),
     resume: () => resumeGame(),
     finish: () => finishSong(),
-    // 테스트용: 남은 노트를 모두 '참 잘함'으로 처리한 뒤 곡을 끝냅니다.
-    clearNow: () => {
+    // 테스트용: 남은 노트를 '참 잘함'으로 처리한 뒤 곡을 끝냅니다.
+    // opts.weakBar(마디 인덱스)를 주면 그 마디 노트를 모두 놓침 처리하고, opts.biasMs만큼 판정 방향을 흉내 냅니다.
+    clearNow: (opts = {}) => {
       if (!play) return;
       const P = play;
-      let added = 0;
+      const weakBar = Number.isInteger(opts.weakBar) ? opts.weakBar : -1;
+      const biasMs = Number(opts.biasMs) || 0;
       for (const n of P.notes) {
         if (n.state === "done") continue;
-        const units = n.state === "holding" ? 1 : n.type === "hold" ? 2 : 1;
-        if (n.state === "holding") {
+        const wasHolding = n.state === "holding";
+        if (wasHolding) {
           P.holding.delete(n.id);
           if (n.source !== undefined) P.holdBySource.delete(n.source);
         }
         n.state = "done";
-        P.counts.perfect += units;
-        P.weightSum += units;
-        P.doneUnits += units;
-        P.combo += units;
-        added += units;
-        if (P.combo > P.maxCombo) P.maxCombo = P.combo;
+        if (weakBar >= 0 && n.bar === weakBar) {
+          addMissUnits(wasHolding ? 1 : n.type === "hold" ? 2 : 1, n.lane, n.bar);
+          continue;
+        }
+        if (wasHolding) {
+          registerHit("perfect", n.lane, { bar: n.bar, silent: true });
+        } else if (n.type === "hold") {
+          registerHit("perfect", n.lane, { bar: n.bar, diff: biasMs / 1000, silent: true });
+          registerHit("perfect", n.lane, { bar: n.bar, silent: true });
+        } else {
+          registerHit("perfect", n.lane, { bar: n.bar, diff: biasMs / 1000, silent: true });
+        }
       }
-      P.score += Math.round(100 * added * 1.25);
       finishSong();
     },
     settings: () => openSettings(),
     closeModal: () => closeModal(),
+    tutorial: (firstRun) => openTutorial({ firstRun: !!firstRun }),
+    learn: () => openLearn(),
+    custom: () => openCustom(),
+    startCustomRecord: () => startCustomRecord(),
+    customTap: (lane) => customTap(clamp(lane | 0, 0, 3), performance.now()),
+    finishCustomRecord: () => finishCustomRecord(),
+    saveCustom: () => saveCustomDraft(),
+    practice: (idx, opts) => openPractice(idx === undefined ? selectIndex : idx, opts || {}),
+    startPractice: () => startPracticeFromModal(),
+    setDiff: (d) => {
+      if (DIFFICULTIES[d]) {
+        save.settings.uiDifficulty = d;
+        saveNow();
+        if (scene === "select") renderSelect();
+      }
+    },
+    setCoop: (v) => {
+      selectCoop = !!v;
+      if (scene === "select") renderSelect();
+    },
+    setSort: (sv) => {
+      selectSort = sv === "recent" ? "recent" : "difficulty";
+      if (scene === "select") renderSelect();
+    },
+    preview: () => togglePreviewSelected(),
+    weekly: () => {
+      const w = weeklyChallenge();
+      return { song: w.song.id, songIdx: w.songIdx, difficulty: w.difficulty, week: w.week };
+    },
+    applyOffset: () => ui.applyOffsetBtn.click(),
+    practiceWeak: () => ui.practiceWeakBtn.click(),
+    exportCsv: () => ui.exportCsvBtn.click(),
+    exportJson: () => ui.exportJsonBtn.click(),
+    importSave: (data) => {
+      const ok = importBackupFromText(typeof data === "string" ? data : JSON.stringify(data));
+      if (ok) {
+        if (scene === "select") renderSelect();
+        if (modal === "settings") renderSettings();
+        syncKeyHints();
+        syncPadLabels();
+      }
+      return ok;
+    },
+    importCustom: (data) => {
+      const res = importCustomChartsFromText(typeof data === "string" ? data : JSON.stringify(data));
+      if (modal === "custom") renderCustomList();
+      return res;
+    },
+    csv: () => buildRecordsCsv(),
+    backup: () => buildBackupJson(),
+    save: () => JSON.parse(JSON.stringify(save)),
     calibration: () => startCalibration(),
     calTap: () => calTap(),
     setOffset: (ms) => setOffset(ms),
@@ -2131,11 +3722,15 @@ if (new URLSearchParams(location.search).has("debug")) {
       }
     },
     unlockAll: () => {
-      SONGS.forEach((s) => {
-        if (!songRecord(s).cleared) {
-          save.songs[s.id] = { ...songRecord(s), rank: "C", accuracy: 80, score: 1000, maxCombo: 10, stars: 1, cleared: true, fullCombo: false, plays: 1 };
+      for (const song of SONGS) {
+        if (!save.songs[song.id]) save.songs[song.id] = { easy: emptyRec(), normal: emptyRec(), hard: emptyRec() };
+        for (const d of DIFF_KEYS) {
+          const r = save.songs[song.id][d];
+          if (!r.cleared) {
+            save.songs[song.id][d] = { ...r, rank: "C", accuracy: 80, score: 1000, maxCombo: 10, stars: 1, cleared: true, fullCombo: false, plays: Math.max(1, r.plays) };
+          }
         }
-      });
+      }
       saveNow();
       updateTitleProgress();
       if (scene === "select") renderSelect();
@@ -2143,12 +3738,16 @@ if (new URLSearchParams(location.search).has("debug")) {
     resetSave: () => {
       save = defaultSave();
       saveNow();
+      rebuildKeys();
+      applyVolumes();
       updateTitleProgress();
+      syncKeyHints();
+      syncPadLabels();
       if (scene === "select") renderSelect();
     },
     notes: () =>
       play
-        ? play.notes.map((n) => ({ id: n.id, lane: n.lane, time: Math.round(n.time * 1000) / 1000, type: n.type, tail: Math.round(n.tail * 1000) / 1000, state: n.state }))
+        ? play.notes.map((n) => ({ id: n.id, lane: n.lane, bar: n.bar, time: Math.round(n.time * 1000) / 1000, type: n.type, tail: Math.round(n.tail * 1000) / 1000, state: n.state }))
         : [],
     audio: () => engine.debugState(),
     // 자동 연주: 실제 pressLane/releaseSource 경로를 그대로 사용해 한 곡을 끝까지 진행
@@ -2173,7 +3772,11 @@ if (new URLSearchParams(location.search).has("debug")) {
   };
 }
 
+rebuildKeys();
+applyVolumes();
 syncMuteButton();
+syncKeyHints();
+syncPadLabels();
 updateTitleProgress();
 resize();
 syncOverlays();
